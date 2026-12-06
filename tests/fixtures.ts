@@ -116,7 +116,8 @@ export async function openApp(page: Page, opts: { setId?: string; storage?: Reco
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
   }, storage);
   await page.goto('/');
-  await expect(page.locator('#flash-front .hanzi')).toBeVisible();
+  // Startup loads every word list; allow for a busy machine.
+  await expect(page.locator('#flash-front .hanzi')).toBeVisible({ timeout: 15_000 });
 }
 
 export async function reveal(page: Page): Promise<void> {

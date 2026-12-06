@@ -1,14 +1,16 @@
 import { test, expect, openApp, reveal } from '../fixtures';
 
 test('play button turns "loading" while the clip downloads, then "playing"', async ({ page }) => {
-  await page.route(/\/audio\/[0-9a-f]{8}\.mp3$/, async route => {
-    await new Promise(r => setTimeout(r, 700));
-    await route.continue();
-  });
+  // Hold every clip download until the test has seen "loading". (The app fetches the
+  // next words' clips in advance, so a fixed delay can finish before the reveal.)
+  let release!: () => void;
+  const held = new Promise<void>(r => { release = r; });
+  await page.route(/\/audio\/[0-9a-f]{8}\.mp3$/, async route => { await held; await route.continue(); });
   await openApp(page);
   await reveal(page); // auto-plays
   const play = page.locator('#play-tts');
   await expect(play).toHaveAttribute('data-state', 'loading');
+  release();
   await expect(play).toHaveAttribute('data-state', 'playing', { timeout: 10_000 });
 });
 

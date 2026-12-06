@@ -4,8 +4,8 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
 
 ## State
 
-- Branch `perf-optimisation` is 3 commits ahead of `main` (685ae2e, 06b1baa, f673d91). It is **not merged**.
-- **Tests:** `npm test` (typecheck, build, unit and browser tests) passed: 132 passed, 15 skipped. The browser suite also passed against a real Cloudflare deployment of the branch: 109 passed, 0 failed.
+- Branch `perf-optimisation` is ahead of `main` by several commits (see `git log main..perf-optimisation`). It is **not merged**.
+- **Tests:** `npm test` (typecheck, build, unit and browser tests) passed: 154 passed, 3 runs in a row. The browser suite also passed against a real Cloudflare deployment of the branch: 109 passed, 0 failed.
 - **Hosting:** the branch is deployed as a **preview version** of a Cloudflare Worker (`hakka-flashcards-site`) on the contributor's Cloudflare account. Production on that Worker still runs an older version. The site on the owner's existing host (GitHub Pages, if that's still the setup) is unchanged.
 
 ## What the branch does (summary of 06b1baa and f673d91)
@@ -15,6 +15,11 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
   - neutral dark mode (follows the system unless chosen in Settings), learner-facing help;
   - weekly progress chart, streak and accuracy (`progress.ts`, `activity.ts`);
   - rating buttons that show when a word comes back. SRS changes in `srs.ts`: Again = 10 minutes; new words: Hard 0.5 days, Good 1 day, Easy 4 days.
+- **Read / Both / Listen** (`study.ts`, `frontHTML()` in `render.ts`):
+  - a choice above Flashcards and Quiz (radio inputs styled as segments), shared by both and stored in localStorage `card_prompt_v1`; the default is Read, which is the original text-only front;
+  - Both adds a play button to the front and plays the word; Listen shows only a big play button, and the writing appears on reveal;
+  - in Listen, a word without a pre-made clip (`hasClip()` in `audio.ts`) shows its writing with a note instead of a silent card;
+  - **P** replays the word on desktop; tests are in `tests/e2e/prompt.spec.ts`.
 - **Pre-made audio:**
   - `audio/<fnv1a32>.mp3` for 2,644 of 2,779 pronunciations, with `audio/index.json` listing which exist.
   - The site plays the local clip and falls back to the live hkilang TTS server.

@@ -93,7 +93,18 @@
         </div>
       </div>
     </nav>
-    <p class="tab-intro" id="tab-intro" aria-live="polite">See a word, try to remember what it means, then check.</p>
+    <p class="tab-intro" id="tab-intro" aria-live="polite">Try to remember what each word means, then check.</p>
+
+    <!-- How the card asks (src/ts/study.ts): shared by Flashcards and Quiz -->
+    <fieldset class="prompt-choice" id="prompt-choice">
+      <legend class="sr-only">How the card asks</legend>
+      <div class="segmented">
+        <label><input type="radio" name="card-prompt" value="read" checked /><span>Read</span></label>
+        <label><input type="radio" name="card-prompt" value="both" /><span>Both<span class="sr-only"> (read and listen)</span></span></label>
+        <label><input type="radio" name="card-prompt" value="listen" /><span>Listen</span></label>
+      </div>
+      <button type="button" class="info" data-tip="Read: the characters and spelling. Both: the same, and the word plays. Listen: only the sound; you see how it's written when you check." aria-label="What Read, Both and Listen mean">i</button>
+    </fieldset>
 
     <main>
       <!-- FLASHCARDS -->
@@ -231,11 +242,12 @@
 
       <h3>Practice</h3>
       <dl class="help-list">
-        <dt>Flashcards</dt><dd>See the word, try to remember it, then tap <em>Show answer</em>. Say how well you knew it, and the app schedules the next review.</dd>
+        <dt>Flashcards</dt><dd>Try to remember what the word means, then tap <em>Show answer</em>. Say how well you knew it, and the app schedules the next review.</dd>
         <dt>Quiz</dt><dd>Pick the right meaning from four choices.</dd>
         <dt>Typing</dt><dd>Type the meaning in English or Mandarin, or type the pronunciation with tone numbers.</dd>
+        <dt>Read, Both, Listen</dt><dd>Above Flashcards and Quiz, choose how a word is shown: written, written with its sound, or by sound alone. In Listen, you see how it's written when you check.</dd>
       </dl>
-      <p class="help-keys">Keyboard: <kbd>Space</kbd> shows the answer or replays the audio, <kbd>1</kbd>–<kbd>4</kbd> rate a card, <kbd>S</kbd> skips it.</p>
+      <p class="help-keys">Keyboard: <kbd>Space</kbd> shows the answer or replays the audio, <kbd>P</kbd> plays the word, <kbd>1</kbd>–<kbd>4</kbd> rate a card, <kbd>S</kbd> skips it.</p>
 
       <h3>Reading the pronunciation</h3>
       <div id="help-tones"></div>

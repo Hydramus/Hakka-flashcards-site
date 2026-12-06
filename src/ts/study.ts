@@ -1,7 +1,7 @@
 // Study modes: flashcards, multiple choice, typing.
 import { $, $c } from './dom';
-import { backHTML, frontHTML } from './render';
-import { playTTS, prefetchTTS } from './audio';
+import { backHTML, frontHTML, noRecordingHTML, type CardPrompt } from './render';
+import { hasClip, playTTS, prefetchTTS } from './audio';
 import { DAY, sample, schedule, shuffle, updateCardStats } from './srs';
 import { persistSoon } from './storage';
 import { recordAnswer } from './activity';
@@ -55,6 +55,56 @@ function answer(card: Card, ok: boolean): void {
   recordAnswer(ok, isNew);
 }
 
+// ===== How the card asks: Read / Both / Listen =====
+// One remembered choice, shared by Flashcards and Quiz (Typing stays as it is).
+const PROMPT_KEY = 'card_prompt_v1';
+const PROMPTS: CardPrompt[] = ['read', 'both', 'listen'];
+let cardPrompt: CardPrompt = PROMPTS.includes(localStorage.getItem(PROMPT_KEY) as CardPrompt)
+  ? localStorage.getItem(PROMPT_KEY) as CardPrompt : 'read';
+
+const isVisible = (el: Element) => el.closest('.tabpanel')?.getAttribute('aria-hidden') === 'false';
+
+/** Draw a card's front for the current choice, and play the word if the choice includes sound. */
+function renderFront(el: HTMLElement, card: Card, hint: string): void {
+  // Listen mode on a word with no recording would be an empty, silent card: show the writing.
+  if (cardPrompt === 'listen' && hasClip(card.pronunciation) === false) el.innerHTML = noRecordingHTML(card);
+  else el.innerHTML = frontHTML(card, cardPrompt, hint);
+  const pb = el.querySelector<HTMLElement>('.play-front');
+  if (!pb) return;
+  pb.onclick = () => playTTS(card.pronunciation, pb);
+  if (isVisible(el)) playTTS(card.pronunciation, pb); // the browser may block this before the first tap; the button still works
+}
+
+let mcCard: Card | null = null;
+let mcAnswered = false;
+
+function initPrompt(): void {
+  const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="card-prompt"]'));
+  for (const r of radios) {
+    r.checked = r.value === cardPrompt;
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      cardPrompt = r.value as CardPrompt;
+      try { localStorage.setItem(PROMPT_KEY, cardPrompt); } catch { /* ignore */ }
+      // Picked with the mouse: let Space go back to "Show answer" rather than the radio.
+      if (lastInput === 'pointer') r.blur();
+      // Redraw the card you're on, unless you've already answered it.
+      const front = $('flash-front');
+      if (front && isVisible(front) && isShown('btn-show')) showFlash();
+      const q = $('mc-question');
+      if (q && isVisible(q) && mcCard && !mcAnswered) renderFront(q, mcCard, 'Which meaning did you hear?');
+    });
+  }
+}
+
+/** Replay the word on the visible flashcard: the front's button before the answer, the answer's after. */
+function replayFlash(): void {
+  const card = currentFlashCard();
+  if (!card) return;
+  const btn = $c('flash-front').querySelector<HTMLElement>('.play-front') || $('play-tts');
+  playTTS(card.pronunciation, btn);
+}
+
 // ===== Flashcards =====
 export function showEmptyFlashState(empty: boolean): void {
   const emptyEl = $c('flash-empty');
@@ -79,7 +129,7 @@ export function showFlash(): void {
   showEmptyFlashState(false);
   const front = $c('flash-front');
   front.classList.remove('card-revealed');
-  front.innerHTML = frontHTML(card);
+  renderFront(front, card, 'Listen, then check the answer.');
   show('btn-show', true);
   show('rate-row', false);
   show('flash-next', true);
@@ -147,9 +197,10 @@ function initFlash(): void {
       control?.blur();
       e.preventDefault();
       if (isShown('btn-show')) revealFlash();
-      else { const card = currentFlashCard(); if (card) playTTS(card.pronunciation, $('play-tts')); }
+      else replayFlash();
       return;
     }
+    if (e.key === 'p' || e.key === 'P') { e.preventDefault(); replayFlash(); return; }
     if (e.key === 's' || e.key === 'S') { e.preventDefault(); skipFlash(); return; }
     if (!isShown('rate-row')) return;
     const map: Record<string, Rating> = { '1': 'Again', '2': 'Hard', '3': 'Good', '4': 'Easy' };
@@ -175,7 +226,9 @@ export function nextMC(): void {
     return;
   }
   const { card: correct, hasDue } = pickCard(cards);
-  q.innerHTML = frontHTML(correct);
+  mcCard = correct;
+  mcAnswered = false;
+  renderFront(q, correct, 'Which meaning did you hear?');
   prefetchTTS([correct.pronunciation]);
   const options = shuffle([correct, ...sample(cards, 3, correct)]);
   box.innerHTML = '';
@@ -191,6 +244,7 @@ export function nextMC(): void {
     b.onclick = () => {
       if (locked) return;
       locked = true;
+      mcAnswered = true;
       const ok = opt === correct;
       q.innerHTML = resultTag(ok) + backHTML(correct);
       q.classList.remove('card-revealed'); void q.offsetWidth; q.classList.add('card-revealed');
@@ -289,6 +343,7 @@ function initTyping(): void {
 }
 
 export function initStudy(): void {
+  initPrompt();
   initFlash();
   initTyping();
 }

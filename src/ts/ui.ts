@@ -140,7 +140,7 @@ export function switchSet(id: string): void {
 }
 
 const TAB_INTRO: Record<string, string> = {
-  flash: 'See a word, try to remember what it means, then check.',
+  flash: 'Try to remember what each word means, then check.',
   mc: 'Pick the right meaning from four choices.',
   typing: 'Type the answer from memory. Choose what to answer in below.',
   stats: 'Look up any word from every set, and tap ▶ to hear it.',
@@ -167,6 +167,8 @@ function initTabs(): void {
       tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
       tab.setAttribute('aria-selected', 'true');
       setText('tab-intro', TAB_INTRO[name] || '');
+      const choice = $('prompt-choice');
+      if (choice) choice.hidden = !(name === 'flash' || name === 'mc');
       const stats = name === 'stats';
       const row = $('set-picker-row'), note = $('set-picker-note');
       if (row) row.hidden = stats;

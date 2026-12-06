@@ -76,10 +76,12 @@ export function convertToneNumbersToDiacritics(pron: string): string {
 const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 001.5.9l11.3-7.2a1 1 0 000-1.8L8.5 3.9A1 1 0 007 4.8z"/></svg>';
 
 /** Round play button. `pron` goes in data-pron for list buttons (lists.ts reads it). */
-export function playButtonHTML(opts: { id?: string; pron?: string; small?: boolean } = {}): string {
+export function playButtonHTML(opts: { id?: string; pron?: string; small?: boolean; big?: boolean; extraClass?: string; label?: string } = {}): string {
   const id = opts.id ? ` id="${opts.id}"` : '';
   const data = opts.pron != null ? ` data-pron="${encodeURIComponent(opts.pron)}"` : '';
-  return `<button type="button"${id} class="play-btn${opts.small ? ' small' : ''}"${data} aria-label="Play audio" title="Play audio">${PLAY_ICON}</button>`;
+  const cls = ['play-btn', opts.small && 'small', opts.big && 'big', opts.extraClass].filter(Boolean).join(' ');
+  const label = opts.label || 'Play audio';
+  return `<button type="button"${id} class="${cls}"${data} aria-label="${label}" title="${label}">${PLAY_ICON}</button>`;
 }
 
 const TONE_INFO = '<button type="button" class="info" data-tip-id="tip-tones" aria-label="How to read the pronunciation">i</button>';
@@ -122,8 +124,25 @@ function headHTML(card: Card, extra = ''): string {
     <div class="pron-line"><span class="pron">${convertToneNumbersToDiacritics(card.pronunciation)}</span>${TONE_INFO}${extra}</div>`;
 }
 
-export function frontHTML(card: Card): string {
+/** How the front of a card asks: by its writing, writing and sound, or sound alone. */
+export type CardPrompt = 'read' | 'both' | 'listen';
+
+/** Front of a card. "both" adds a play button; "listen" shows only a big one, plus `hint`. */
+export function frontHTML(card: Card, prompt: CardPrompt = 'read', hint = ''): string {
+  if (prompt === 'both') return headHTML(card, playButtonHTML({ extraClass: 'play-front' }));
+  if (prompt === 'listen') {
+    return `
+    <div class="listen-front">
+      ${playButtonHTML({ big: true, extraClass: 'play-front', label: 'Play the word' })}
+      ${hint ? `<p class="listen-hint">${hint}</p>` : ''}
+    </div>`;
+  }
   return headHTML(card);
+}
+
+/** Listen mode for a word without a recording: say so and show the writing instead. */
+export function noRecordingHTML(card: Card): string {
+  return `<p class="no-recording">No recording for this word yet, so here it is written down.</p>${headHTML(card)}`;
 }
 
 export function backHTML(card: Card): string {

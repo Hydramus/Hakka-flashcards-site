@@ -59,6 +59,11 @@ export async function localClipUrls(): Promise<string[]> {
   return Array.from(localClips || [], h => `${AUDIO_DIR}${h}.mp3`);
 }
 
+/** Whether a word has a pre-made clip: true/false, or null while the clip list is still loading. */
+export function hasClip(pron: string): boolean | null {
+  return localClips ? localClips.has(clipHash(keyOf(pron))) : null;
+}
+
 function localUrl(key: string): string | null {
   const h = clipHash(key);
   return localClips?.has(h) ? `${AUDIO_DIR}${h}.mp3` : null;

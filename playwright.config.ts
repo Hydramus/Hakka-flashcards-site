@@ -39,6 +39,9 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   timeout: 30_000,
+  // Waits for things to appear. Generous because a busy machine (all tests in parallel)
+  // can take several seconds to load every word list.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: REMOTE || `http://127.0.0.1:${PORT}/`,
     serviceWorkers: 'block', // the offline test turns it back on

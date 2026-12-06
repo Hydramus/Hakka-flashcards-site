@@ -13,6 +13,8 @@ const SCREENS: Array<[string, (page: Page) => Promise<void>]> = [
   ['settings', async page => { await page.click('#settings-btn'); }],
   ['set picker', async page => { await page.click('#set-picker-btn'); }],
   ['tone tip', async page => { await page.click('#flash-front .info'); }],
+  ['listen mode', async page => { await page.getByRole('radio', { name: 'Listen', exact: true }).check(); }],
+  ['quiz, both', async page => { await page.getByRole('radio', { name: /^Both/ }).check(); await page.click('#tab-mc'); }],
   ['report dialog', async page => { await reveal(page); await page.click('.report-btn'); await page.getByLabel('The audio sounds wrong').check(); }],
 ];
 
