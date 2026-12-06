@@ -1,0 +1,137 @@
+# Pronunciations the TTS server can't read (it returns an error for them).
+# Written by scripts/generate_audio.py; see docs/word-list-issues.md.
+a1 deu3 gon1 sit6 nga2 ziau1 pi2, sit6 yit5 si2 det5 yit5 si2
+a1 lung1 da3 pi4 – mau2 sang1 mau2 hi4
+ai4 tiau2 ng zeu3, ai4 tiau4 ng tai4
+an4 ziang1 du1 sit6 ham2 ng teu2
+bak5 gung1 da3 pi4 – sin2 hi4
+ban4 biak5 van3 sau1 gi1, ngien2 ngien2 liong3 fu1 ci1, ban4 biak5 van3 tung2 lo2, ngien2 ngien2 liong3 gung1 po2
+ban4 zo4 liau4 $
+bun4 gi1 lap5, bun4 gi1 kan4
+cau2 song4 mau2 ngin2 mok6 zo4 gon1, cu4 ha4 mau2 ngin2 mok6 hi4 zon1
+ci4 ga1 lau3, hau3 se3 vok6, pu2 ga1 lau3, hau3 zo4 sok6
+cien1 gan3 man4 gan3 gan3 zak5 lan4 den1 zan3, cien1 tok6 man4 tok6 tok6 zak5 lan4 fan4 sok6
+ciu3 ngin2 zu4 yiu1 ciu4 ngin2 oi4, lan4 vok6 zu4 yiu1 lan4 vok6 goi4
+cu4 gi3 gong1 tong1 – cu4 gi3 sot5
+cun1 hon2 yi3 hi3, ha4 hon2 ciet6 yi3
+cut5 mun2 mau2 lau3 tai4, bau1 mui1 sit6 bau3 giam3 von3 kai4
+da3 m si3, sap6 m lan4
+da3 pi4 m sin2, ngia1 mi1 gap5 ngin2
+da3 tung2 lo2 siu3 yiu4 kioi4, sau1 zi3 bau3 mien4 yiu4 vu1
+dau4 muk5 lau35
+din1 din1 zon3$
+do1 zoi4 bu1 ngiong2 do1 tai4 kiu1, do1 zoi4 lam2 ngin2 do1 pen2 yiu1
+do1 zu3 do1 lien1 kien1, mau2 zu3 sang2 sin2 sien1, sin2 sien1 diet5 lok6 ti4 mau2 ngin2 kien1
+dong1 si2 sau1 hiong1, dong1 si2 bau3 yiu4
+dung1 zi4 m go4 m hon2, ha4 zi4 m go4 m lon1
+fo3 sau1 zuk5 tung2 – cit6 bau4
+fu2 li2 m di1 mui1 ha1 ciu4, tien2 lo2 m di1 si3 fut5 ziu4
+fu2 li2 mok6 ma4 miau4, ma4 dau3 fu2 li2 nga3 nga3 giau4
+gai1 o1 ngiau4 –mau2 gien4 go4
+gak5 ya4 ca2, tuk6 go4 sa2
+geu3 gang4 sok5 – sit6 m ciet5
+geu3 poi4 lui2 gung1 – m di1 tien1 sin4
+geu3 sit6 lo4 mi3 –mau2 det5 bien4
+gin3 yi3 si4 ai4 gon3 pi4, giam3 dau3 loi2 ngo4 ciet6 hi4
+giok5 zi3 cong2 go4 gung1, m si3 yit5 se4 kiung2
+gui3 bang1 gin1 $
+hau3 sim1 mau2 hau3 bau4, hau3 cai2 sau1 lan4 zau4
+hau3 zo4 m zo4, ngien2 sam1 sip5 man1 mai4 zau4 so4
+he4 sa2 yit5 sin1 lang1, he4 long2 yit5 sin1 siang1
+hok6 kiun2 sam1 ngien2, hok6 lan1 sam1 zau1
+kon4 miau4 ma2, zuk5 miau4 zai3
+kon4 ngin2 zo4 yiu2 zien1 zien1, ci2 ga1 zo4 ciu4 fo4 yen1
+kong1 siu3 zuk5 diau1, m si3 du1 kiau1
+lai2 sa2 yit5 bun4 gi1, m dong4 tien2 gun4 sa2 yit5 tiau2
+lak6 cak5 ha1 mau1–mau2 tai4 go4
+lan1 ngin2 do1 si3 ngiau4, m toi1 mau2 det5 liau4
+lan1 ngin2 yiu1 lan1 miang4, vok6 teu2 m se3 geu3 se1 ciang4
+lan4 bun4 gi1 da4 fu2 ciu1, zeu3 e4 zeu3 liu1 e4 liu1
+lau3 po2 ciu4 sim1 gon1 miang4 toi4, a1 mi1 ciu4 ciu4 fung1 ham2 coi4
+lau4 cu3 diet5 lok6 hong1 lo2 teu2 – yit5 si2 fon1 hi3 yit5 si2 seu2
+len2 mai4 zu3 zung1 tien2, mok6 mai4 zu3 zung1 ngien2; len2 mai4 zu3 zung1 hang1, mok6 mai4 zu3 zung1 sang1
+li1 zu3 sit6 yit5 cien1, vu1 yin2 m hau3 sit6 ban4 bien1
+loi2 ya1 but5 cu2, m loi2 ya1 but5 ciang3
+m pa4 lok6 song1 tien1, gin3 kong2 vu1 du4 seu2
+ma2 fung1 kia2 za1 – zo4 hau3 ngin2
+man2 cen2 lok6 sui3 sien1 cong4 go1, yiu1 lok6 du1 m do1
+mau2 dai4 lip5, mau2 dai4 mau4
+mau2 nga2 vu4 zung3 – ciang4 oi4 loi2 sit6
+mau2 ngia1 gung1, cim2 ngia1 gung1
+mau2 yiu1 ma2 m sang2 ca2, mau2 bu1 ngiong2 m sang2 ga1
+miau4 ya3 ci2 ba1 – m det5 lot5 zau3
+mui1 to2 to2$
+ng3 giok5 den4 – deu4 do1
+ngai2 hi4 go4 gong3 ziu1 ,yiu4 hi4 go4 song4 hoi3
+ngan3 m gien4, du3 m mun4
+ngi2 m hiam2 ngai2 lo2 so1, ngai2 m hiam2 ngi2 mi3 sui4
+ngien2 sam2 ya4 si4, cet6 lau3 da3 pi4
+ngin2 cin2 gin3 go4 zai4, vok6 teu2 la1 hi4 mai4
+ngin2 do1 hau3 zo4 su4, ngin2 sau3 hau3 zo4 ngien2
+ngin2 mau2 cien1 ngit5 hau3. fa1 mau2 bak5 ngit5 fung2
+ngin2 oi4 ngin2 da3 lok6, fo3 oi4 ngin2 pun2 cok6
+ngin2 sim1 ziet5 ziet5 gau1, ziang3 sui3 bien4 sang2 ziu3, yiu4 hiam2 zu1 mau2 zau1
+ngip6 ngien2 ga4, gong3 hau3 va4
+ngiu2 ma2 da3 gau1, ngiu2 zai3 sit6 cau3
+ngo2 1on3 sak6
+pak6 li1 ngat5, pak6 li1 zu4
+pu2 da3 pu2, ga1 da3 ga1, m he4 ciong4 a1 mi1 ciu4 ciong4 a1 ba1
+sa2 zang1 sa2 gai3 zang1 gai3, ha2 gung1 zang1 lau4 hai3
+sak6 foi1 yam4 lu4 – pak6 hang2
+sak6 vo2 tang2, tiet5 kia4 ba3
+san1 gong1 sak6 lut5, ngin2 lau3 piang4 cut5
+san1 zin1 m sit5 bau3, su1 muk5 gun3 loi2 zo4 cai2 sau1
+san1 zu1 da3 gau1 – su3 zui3
+sang1 zu3 m det5 zu3 si2 dau4, sang1 ng3 m det5 ng3 si2 loi2
+sat5 teu2 sen1 li1 yiu1 ngin2 zo4, set6 bun3 sen1 li1 mau2 ngin2 zo4
+siau3 cu3 tai4 cu3, yiu1 sit6 lan1 zu3
+siau3 siet5 tai4 siet5, zu3 fan4 m ciet5
+sien1 ng bat5
+sim1 kiu1 do1 lan1 se4 von3, ap5 ma2 do1 lan1 sang1 lon3
+sit6 ca2 tiam2, sit6 fan4 hiong1
+sit6 fan4 da3 cak5 bok5, zo4 se4 cim2 sam1 zok5
+sit6 m yen2, su3 m cin4
+sit6 si3 lau3 gung1 kiam2 den4 ban3, ngo4 si4 lau3 po2 mo4 lan4 ciak6
+sit6 zai1 voi4 bien4 sien1, ngiu2 ma1 song1 si1 tien1
+sit6 zu1 ma2 ngiuk5 – su3 am4 lit6
+sit6 zuk5 m dong4 sit6 fan4, zak5 fo3 m dong4 kiu2 tan4
+siu3 lau1 giok5 den1, giok5 lau1 lai2 da3 den1
+siu3 pan2 he4 ngiuk5, siu3 boi4 ya1 he4 ngiuk5
+soi1 m di1, mat5 m di1, pi4 gung1 bot5 cung2 lau1 go4 lo2 pet6 si1
+tam1 tiau2 cau3 sit6, diet5 si3 tiau2 ngiu2
+teu2 fung2 fa1 cak5, yiu1 yit5 zak5 sit6 yit5 zak5
+teu4 fu4 he4 sui3, yam2 vong2 he4 gui3
+tiau4 guk5 mai1 fan1 su2, hiau3 son4 m hiau3 cu2
+tien1 fong4 vong2, tai4 sui3 zim4 min2 cong2
+tien1 hi3 fu2 li2 ban1, sai4 guk5 m su3 fan1
+tien2 sun2 bok5 – m he4 lu4
+tuk6 cai2 lan2 sau1, tuk6 zu3 lan2 gau1
+tuk6 miau4 zong3 guk5 cong1, tuk6 geu3 zong3 am1 tong2
+tuk6 su1 tuk6 det5 sau3, yen2 su4 sia3 sang2 biau3, tuk6 su1 tuk6 det5 do1, liau4 su4 sia3 sang2 ko1
+vo2 bit5 zai3, zoi4 va1 va1, yiu1 zoi4 va4 piet6 ngin2, mau2 zoi4 va4 ci2 ga1
+vong2 teu2 sa2, cit5 zi3 moi4, gin3 da3 gin3 do1 loi2
+vong2 zung3 tai4 sit6 lan1, sit6 bau3 ciu4 oi4 tan1, sit6 bau3 m tan1, vong2 zung3 hiau3 fan1
+vu1 gui1 mok6 siau4 biet5, tai4 ga1 lai2 li1 hiet6
+vu1 yin2 leu1, vu1 yin2 ngat5
+ya2 ngiong2 gi4 zu3 cong2 gong1 sui3, zu3 gi4 ya2 ngiong2 mau2 dam4 gon1 cong2
+yam2 vong2 m coi1 ka1, gui3 zai3 da3 fan1 ca1
+yi1 yok6 sin1 sang1 si3 bu1 ngiong2, son4 miang4 sin1 sang1 ban4 lu4 mong2, ti4 li1 sin1 sang1 mau2 vuk5 cong2
+yit5 ngit5 da3 lak5 cak5, sam1 ngit5 cim2 fo3 zak5
+yit5 ngit5 yam1 giu3 zu1, giu3 ngit5 mau2 zu1 yam1
+yit5 toi4 cin1, ngi4 toi4 biau3, sam1 toi4 han2 liau3 liau3
+yit5 ya4 mau2 soi4 muk5, sip6 ya4 bu3 m zuk5
+yit5 zak5 gai1 yam1 hoi1 sam1 zak5 hak6 – mau2 sim1 mau2 siang4
+yiu1 co4 zu3, mau2 co4 sun1
+yiu1 ngiuk5 hiam2 yiu1 mau1, yiu1 ziu3 hiam2 mau2 zau1
+yok6 oi4 tiam2, sien1 fong4 yam2
+yong1 zu3 m di1 ngiong2 sin1 ku3, yong1 ng3 zang4 hiau3 det5 cia4 ngiong2 en1
+yong2 yiu1 kui3 yui3 zu1 en1, a1 yiu1 fan3 pu3 zu1 ngi4
+zam3 (訓讀)
+zau3 ciu4 loi2 co1, am4 ciu4 loi2 mo1
+zau4 ha1 gai1 – cut5 dau4 mun2 boi4 m hiau3 tai2
+zin1 cun1 sap6 kio2, tuk6 go4 heu4 loi2 po2
+zin4 zu1 pin2, zin4 geu3 fu4
+ziu1 sin1 sang1 sin2 li2 zai3 hin2, yit1 si2 m zo4 bot5 teu2 vin2
+zo3 siu3 zo3 lai2 bai1, yiu4 siu3 bot5 bai1 tai2
+zo4 yam2 m ham2, zo4 cu4 m son1
+zu1 cang4 tai4, geu3 cang4 fai4, ngin2 ciu4 cang4 dau3 ngai4 ngai4 sai4 sai4

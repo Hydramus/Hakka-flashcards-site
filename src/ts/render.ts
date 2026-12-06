@@ -1,5 +1,7 @@
 // Card markup: tone colouring, diacritics, front/back HTML, optional vocab images.
 import { escapeHTML } from './dom';
+import { reportsEnabled } from './reportconfig';
+import { cardKeyOf } from './storage';
 import type { Card } from './types';
 
 // ===== Vocab images =====
@@ -13,6 +15,13 @@ let vocabImageManifest: Record<string, { image?: string }> = {};
 
 export async function loadVocabImageManifest(): Promise<void> {
   if (!IMAGES_ENABLED) return;
+  // Hide images that fail to load. Done here rather than with an inline onerror=,
+  // which the Content-Security-Policy in _headers blocks. (A CDN in IMAGE_BASE_URL
+  // also has to be added to img-src there.)
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (t instanceof HTMLImageElement && t.classList.contains('vocab-img')) t.hidden = true;
+  }, true);
   try {
     const res = await fetch('src/data/vocab-image-manifest.json');
     if (res.ok) vocabImageManifest = await res.json();
@@ -24,7 +33,7 @@ function vocabImageHTML(english: string): string {
   const entry = vocabImageManifest[english];
   if (!entry || !entry.image) return '';
   const src = IMAGE_BASE_URL ? `${IMAGE_BASE_URL}/${entry.image}` : `public/${entry.image}`;
-  return `<img class="vocab-img" src="${escapeHTML(src)}" alt="${escapeHTML(english)}" decoding="async" onerror="this.style.display='none'">`;
+  return `<img class="vocab-img" src="${escapeHTML(src)}" alt="${escapeHTML(english)}" decoding="async">`;
 }
 
 // ===== Tones =====
@@ -63,30 +72,64 @@ export function convertToneNumbersToDiacritics(pron: string): string {
   return out;
 }
 
+// ===== Shared bits =====
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 001.5.9l11.3-7.2a1 1 0 000-1.8L8.5 3.9A1 1 0 007 4.8z"/></svg>';
+
+/** Round play button. `pron` goes in data-pron for list buttons (lists.ts reads it). */
+export function playButtonHTML(opts: { id?: string; pron?: string; small?: boolean } = {}): string {
+  const id = opts.id ? ` id="${opts.id}"` : '';
+  const data = opts.pron != null ? ` data-pron="${encodeURIComponent(opts.pron)}"` : '';
+  return `<button type="button"${id} class="play-btn${opts.small ? ' small' : ''}"${data} aria-label="Play audio" title="Play audio">${PLAY_ICON}</button>`;
+}
+
+const TONE_INFO = '<button type="button" class="info" data-tip-id="tip-tones" aria-label="How to read the pronunciation">i</button>';
+
+/** Tone legend, used in the tones tip and in Help. */
+export function toneTableHTML(): string {
+  const examples: Array<[string, string, string]> = [
+    ['1', 'sin1', '星'], ['2', 'teu2', '頭'], ['3', 'da3', '打'],
+    ['4', 'sia4', '瀉'], ['5', 'ngit5', '日'], ['6', 'ngiet6', '月'],
+  ];
+  const cells = examples.map(([n, pron, han]) => `
+    <div class="t${n}"><span class="tone-num t${n}">${n}</span>
+      <span class="tone-eg">${convertToneNumbersToDiacritics(pron)}</span>
+      <span lang="zh-Hant">${han}</span></div>`).join('');
+  return `
+    <p class="tone-intro">The pronunciation is spelled in letters. Each syllable has one of six tones, shown by its colour and accent mark. When typing, write the tone as a number: <em>ngit5 teu2</em>.</p>
+    <div class="tone-table">${cells}</div>
+    <p class="tone-note">Tones 5 and 6 are short, clipped syllables ending in p, t or k.</p>`;
+}
+
 // ===== Card faces =====
-function chineseLineHTML(card: Card): string {
-  if (card.mandarin) return `<div style="font-size:24px;margin:6px 0"><strong>普通中文:</strong> ${escapeHTML(card.mandarin)}</div>`;
-  if (card.chinese_def) return `<div style="font-size:18px;margin:6px 0;line-height:1.4"><strong>中文釋義:</strong> ${escapeHTML(card.chinese_def)}</div>`;
-  return '';
+function meaningHTML(card: Card): string {
+  const rows: string[] = [];
+  const long = (s: string) => (s.length > 60 ? ' class="long"' : '');
+  if (card.mandarin) rows.push(`<dt>Mandarin</dt><dd lang="zh-Hant">${escapeHTML(card.mandarin)}</dd>`);
+  if (card.chinese_def) rows.push(`<dt>中文</dt><dd lang="zh-Hant"${long(card.chinese_def)}>${escapeHTML(card.chinese_def)}</dd>`);
+  if (card.english) rows.push(`<dt>English</dt><dd${long(card.english)}>${escapeHTML(card.english)}</dd>`);
+  return rows.length ? `<dl class="meaning">${rows.join('')}</dl>` : '';
+}
+
+// Phrases and sentences get smaller characters so they don't swamp the card.
+function sizeClass(chars: string): string {
+  const n = Array.from(chars).length;
+  return n > 7 ? ' size-l' : n > 4 ? ' size-m' : '';
+}
+
+function headHTML(card: Card, extra = ''): string {
+  return `
+    <div class="hanzi${sizeClass(card.hakka_chars)}" lang="zh-Hant">${colorizeCharacters(card.hakka_chars, card.pronunciation)}</div>
+    <div class="pron-line"><span class="pron">${convertToneNumbersToDiacritics(card.pronunciation)}</span>${TONE_INFO}${extra}</div>`;
 }
 
 export function frontHTML(card: Card): string {
-  return `
-    <div class="char">${colorizeCharacters(card.hakka_chars, card.pronunciation)}</div>
-    <div class="label">Hakka Pronunciation:</div>
-    <div class="pron">${convertToneNumbersToDiacritics(card.pronunciation)}</div>`;
+  return headHTML(card);
 }
 
 export function backHTML(card: Card): string {
   return `
-    <div class="char">${colorizeCharacters(card.hakka_chars, card.pronunciation)}</div>
-    <div class="label">Hakka Pronunciation:</div>
-    <div class="pron">${convertToneNumbersToDiacritics(card.pronunciation)}</div>
+    ${headHTML(card, playButtonHTML({ id: 'play-tts' }))}
     ${vocabImageHTML(card.english)}
-    ${chineseLineHTML(card)}
-    <div style="font-size:24px;margin:6px 0"><strong>Eng:</strong> ${escapeHTML(card.english || '')}</div>
-    <div style="text-align:center;margin-top:6px">
-      <button id="play-tts" class="btn play-tts-btn" title="Play audio (Space)">▶</button>
-      <div class="play-tts-hint"><kbd>Space</kbd> to replay</div>
-    </div>`;
+    ${meaningHTML(card)}
+    ${reportsEnabled ? `<button type="button" class="report-btn" data-report="${escapeHTML(cardKeyOf(card))}">Report a problem with this word</button>` : ''}`;
 }

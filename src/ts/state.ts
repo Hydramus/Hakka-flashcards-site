@@ -3,6 +3,7 @@ import { $c, setText } from './dom';
 import { ALL_SET_ID } from './data';
 import { now, shuffle } from './srs';
 import { prefetchTTS } from './audio';
+import { setTitle } from './setinfo';
 import type { Card, CardPool, SetMeta } from './types';
 
 export const app = {
@@ -51,7 +52,7 @@ export function currentFlashCard(): Card | null {
 // Display names for set badges, by CSV file name.
 let setNameByFile = new Map<string, string>();
 export function indexSetNames(): void {
-  setNameByFile = new Map(app.sets.map(s => [s.file, s.displayName]));
+  setNameByFile = new Map(app.sets.map(s => [s.file, setTitle(s)]));
 }
 export const setDisplayName = (file: string): string => setNameByFile.get(file) || file.replace(/\.csv$/, '');
 
@@ -60,10 +61,13 @@ let session = 0;
 export function getLife(): number { return parseInt(localStorage.getItem('streak_life') || '0', 10) || 0; }
 export function renderCounters(): void {
   const life = getLife();
-  setText('streak-session', 'Session: ' + session);
-  setText('streak-life', 'Lifetime: ' + life);
-  setText('vocab-session', session);
-  setText('vocab-life', life);
+  setText('streak-session', session);
+  const chip = $c('score-chip');
+  if (chip) {
+    chip.dataset.tip = `Correct answers: ${session} this visit, ${life.toLocaleString()} all time.`;
+    // Starts with the visible "N correct" so voice control can find the button by what it shows.
+    chip.setAttribute('aria-label', `${session} correct this visit, ${life.toLocaleString()} all time`);
+  }
 }
 export function bumpStreak(): void {
   session += 1;
@@ -78,9 +82,14 @@ export function setEmptyHandler(fn: (empty: boolean) => void): void { onEmptyCha
 export function buildQueue(): void {
   const entries = currentSetEntries();
   const t = now();
-  let keys = entries.filter(([, c]) => !c.due || c.due <= t).map(([k]) => k);
-  if (!keys.length) keys = entries.filter(([, c]) => !c.reps).map(([k]) => k);
-  app.queue = shuffle(keys);
+  // Words you've seen that are due come first, most overdue first (this is what
+  // brings a "Forgot" word back after 10 minutes); then new words, shuffled.
+  const due = entries.filter(([, c]) => c.due && c.due <= t).sort((a, b) => (a[1].due || 0) - (b[1].due || 0));
+  const fresh = entries.filter(([, c]) => !c.due);
+  let keys = [...due.map(([k]) => k), ...shuffle(fresh.map(([k]) => k))];
+  // Nothing due and no new words: practise words still in their short relearning step.
+  if (!keys.length) keys = shuffle(entries.filter(([, c]) => !c.reps).map(([k]) => k));
+  app.queue = keys;
   app.index = app.queue.length ? 0 : null;
   const info = $c('queue-info');
   if (info) info.textContent = `${app.queue.length} due`;
@@ -101,18 +110,14 @@ export function prefetchUpcoming(): void {
 
 export function summarizeStats(): void {
   const t = now();
-  let total = 0, due = 0, fresh = 0, learned = 0;
+  let total = 0, due = 0, learned = 0;
   for (const [, c] of currentSetEntries()) {
     total++;
     if (!c.due || c.due <= t) due++;
-    if (!c.reps) fresh++; else learned++;
+    if (c.reps) learned++;
   }
-  setText('stat-due', due);
-  setText('stat-new', fresh);
-  setText('stat-review', Math.max(0, due - fresh));
-  setText('stat-total', total);
-  setText('set-total', total);
-  setText('set-due', due);
-  setText('set-learned', learned);
+  setText('set-total', total.toLocaleString());
+  setText('set-due', due.toLocaleString());
+  setText('set-learned', learned.toLocaleString());
   renderCounters();
 }

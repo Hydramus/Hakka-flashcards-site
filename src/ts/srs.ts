@@ -10,12 +10,15 @@ export function schedule(card: Card, rating: Rating): void {
   if (card.ease == null) card.ease = 2.5;
   if (card.interval == null) card.interval = 0;
   if (q === 0) {
-    card.interval = 0.5;
+    // Forgot: back in 10 minutes, so it comes round again in the same session
+    // (buildQueue puts due words ahead of new ones). Was 12 hours, same as Hard.
+    card.interval = 10 / (24 * 60);
     card.ease = Math.max(1.3, card.ease - 0.2);
     card.reps = 0;
   } else {
     if (card.reps === 0) {
-      card.interval = q === 3 ? 4 / 24 : q === 2 ? 1 : 0.5;
+      // Easy was 4/24 (4 hours), which came back sooner than Good (1 day).
+      card.interval = q === 3 ? 4 : q === 2 ? 1 : 0.5;
     } else if (card.reps === 1) {
       card.interval = q === 3 ? 3 : q === 2 ? 2 : 1;
     } else {

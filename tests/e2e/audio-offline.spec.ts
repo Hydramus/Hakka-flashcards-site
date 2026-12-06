@@ -1,0 +1,54 @@
+import { test, expect, openApp, reveal } from '../fixtures';
+
+test('play button turns "loading" while the clip downloads, then "playing"', async ({ page }) => {
+  await page.route(/\/audio\/[0-9a-f]{8}\.mp3$/, async route => {
+    await new Promise(r => setTimeout(r, 700));
+    await route.continue();
+  });
+  await openApp(page);
+  await reveal(page); // auto-plays
+  const play = page.locator('#play-tts');
+  await expect(play).toHaveAttribute('data-state', 'loading');
+  await expect(play).toHaveAttribute('data-state', 'playing', { timeout: 10_000 });
+});
+
+test('play button shows an error state when no audio can be fetched', async ({ page, allow }) => {
+  allow(/http 404: .*\/audio\/[0-9a-f]{8}\.mp3/);
+  allow(/Failed to load resource: the server responded with a status of (404|503)/);
+  await page.route(/\/audio\/[0-9a-f]{8}\.mp3$/, route => route.fulfill({ status: 404, body: '' }));
+  await page.route(/pythonanywhere\.com/i, route => route.fulfill({ status: 503, body: '' }));
+  await openApp(page);
+  await reveal(page);
+  await expect(page.locator('#play-tts')).toHaveAttribute('data-state', 'error');
+});
+
+test.describe('offline', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test.skip(({ isMobile }) => isMobile, 'one run is enough; it downloads every clip');
+  test.setTimeout(120_000);
+
+  test('after one visit, the site and its saved audio work without internet', async ({ page, context, allow }) => {
+    allow(/ERR_INTERNET_DISCONNECTED/);
+    await openApp(page);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    await page.click('#settings-btn');
+    await expect(page.locator('#offline-setting')).toBeVisible();
+    await page.click('#offline-btn');
+    await expect(page.locator('#offline-status')).toContainText('Audio works offline', { timeout: 100_000 });
+    await page.keyboard.press('Escape');
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#flash-front .hanzi')).toBeVisible();
+    await expect(page.locator('#set-total')).toHaveText('2,185');
+    await reveal(page);
+    await expect(page.locator('#play-tts')).toHaveAttribute('data-state', 'playing', { timeout: 10_000 });
+
+    // Any other address on the site (an old bookmark to /index.html, say) also opens offline.
+    await page.goto('/index.html');
+    await expect(page.locator('#flash-front .hanzi')).toBeVisible();
+  });
+});

@@ -40,7 +40,7 @@ export interface Card extends Row, Progress {
   /** CSV file names this card appears in. */
   sources: string[];
   /** Memoised list markup (see lists.ts). */
-  _html?: { vocab?: string; vocabRow?: string };
+  _html?: { vocab?: string };
 }
 
 export interface CardPool {

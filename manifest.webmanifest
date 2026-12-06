@@ -1,0 +1,16 @@
+{
+  "name": "Fui Yong Hakka Flashcards",
+  "short_name": "Hakka",
+  "description": "Learn Hong Kong Fui Yong Hakka with flashcards, quizzes and audio for every word.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F6FB",
+  "theme_color": "#F5F6FB",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

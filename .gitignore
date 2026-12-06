@@ -46,3 +46,8 @@ scripts/generate_vocab_images/.wiki_cache.json
 Hakka Dictionary/_backup_diacritic/
 scripts/conversion_report.txt
 Hakka-flashcards-site-threat-model.md
+
+# Test output (.deploy/ is the staged copy the tests serve)
+.deploy/
+test-results/
+playwright-report/

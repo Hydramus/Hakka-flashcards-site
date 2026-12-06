@@ -23,6 +23,3 @@ export function escapeHTML(s: unknown): string {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>
   )[c]);
 }
-
-export const isMobileQuery = window.matchMedia('(max-width: 768px)');
-export const isMobile = (): boolean => isMobileQuery.matches;

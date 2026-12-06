@@ -1,36 +1,67 @@
-// Chrome around the study modes: theme, modals, set picker, tabs, backup.
-import { $, $c, escapeHTML, setText } from './dom';
+// Chrome around the study modes: theme, modals, set picker, tabs, settings/backup.
+import { $, escapeHTML, setText } from './dom';
 import { ALL_SET_ID } from './data';
-import { parseBackup, persistNow, snapshot } from './storage';
+import { parseBackup, persistNow } from './storage';
+import { downloadBackup } from './backup';
+import { mergeActivity } from './activity';
 import { activeSetMeta, app, buildQueue, setActiveSetId, summarizeStats } from './state';
 import { nextMC, nextTyping, showFlash, syncTypingModeOptions } from './study';
 import { renderReview, showStatsPanel } from './lists';
+import { closeTip, initTips } from './tips';
+import { SET_INFO, setTitle, type SetInfo } from './setinfo';
 import type { SetMeta } from './types';
 
 // ===== Theme =====
+// Follows the system setting until the user picks one in Settings.
+// The class goes on <html> so style.css can override prefers-color-scheme.
 function initTheme(): void {
-  const btn = $c('theme-toggle');
-  if (localStorage.getItem('theme') === 'light') document.body.classList.add('light');
-  const label = () => { btn.textContent = document.body.classList.contains('light') ? 'Dark Mode' : 'Light Mode'; };
-  label();
-  btn.onclick = () => {
-    document.body.classList.toggle('light');
-    try { localStorage.setItem('theme', document.body.classList.contains('light') ? 'light' : 'dark'); } catch { /* ignore */ }
-    label();
-  };
+  const btn = $('theme-toggle');
+  const root = document.documentElement;
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark' || saved === 'light') root.classList.add(saved);
+  const isDark = () => root.classList.contains('dark') || (!root.classList.contains('light') && systemDark.matches);
+  const sync = () => btn?.setAttribute('aria-checked', String(isDark()));
+  sync();
+  if (typeof systemDark.addEventListener === 'function') systemDark.addEventListener('change', sync);
+  btn?.addEventListener('click', () => {
+    const dark = !isDark();
+    root.classList.remove('dark', 'light');
+    root.classList.add(dark ? 'dark' : 'light');
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* ignore */ }
+    sync();
+  });
 }
 
 // ===== Modals =====
-function openModal(modal: HTMLElement): void {
+// Focus moves into the dialog on open and back to whatever opened it on close.
+// It must leave the dialog *before* aria-hidden goes on, or assistive tech is
+// left focused on a hidden element (Chrome warns about exactly that).
+const openedFrom = new WeakMap<HTMLElement, HTMLElement | null>();
+
+export function openModal(modal: HTMLElement): void {
+  closeTip();
+  const active = document.activeElement;
+  openedFrom.set(modal, active instanceof HTMLElement && active !== document.body ? active : null);
+  modal.inert = false;
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
+  modal.querySelector<HTMLElement>('.modal-content')?.focus({ preventScroll: true });
 }
 function closeModal(modal: HTMLElement): void {
+  // Restore focus if it's inside the dialog, or was dropped on <body> (a tap on the backdrop).
+  if (modal.contains(document.activeElement) || document.activeElement === document.body) {
+    const back = openedFrom.get(modal);
+    if (back && back.isConnected && !back.closest('[aria-hidden="true"]')) back.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
   modal.setAttribute('aria-hidden', 'true');
+  modal.inert = true;
   document.body.style.overflow = '';
 }
-function bindModal(modal: HTMLElement | null): void {
+export function bindModal(modal: HTMLElement | null): void {
   if (!modal) return;
+  modal.inert = modal.getAttribute('aria-hidden') === 'true';
   modal.querySelector('.modal-close')?.addEventListener('click', () => closeModal(modal));
   modal.querySelector('.modal-backdrop')?.addEventListener('click', () => closeModal(modal));
   document.addEventListener('keydown', e => {
@@ -40,25 +71,33 @@ function bindModal(modal: HTMLElement | null): void {
 
 // ===== Set picker =====
 export function renderSetPicker(): void {
-  const meta = activeSetMeta();
-  setText('set-picker-name', meta ? meta.displayName : 'All Sets');
+  setText('set-picker-name', setTitle(activeSetMeta()));
   summarizeStats();
 }
 
 function pickerList(): SetMeta[] {
-  return [...app.sets, { id: ALL_SET_ID, displayName: 'All Sets', file: '', schema: 'mixed' }];
+  return [...app.sets, { id: ALL_SET_ID, displayName: 'All sets', file: '', schema: 'mixed' }];
 }
 
 function buildPickerGrid(target: HTMLElement | null, onPick: (id: string) => void, recommended?: string): void {
   if (!target) return;
   target.innerHTML = '';
   for (const meta of pickerList()) {
+    const info: SetInfo | undefined = SET_INFO[meta.id];
     const b = document.createElement('button');
-    b.className = 'btn';
-    if (meta.id === app.activeSetId) b.classList.add('active');
-    if (recommended && meta.id === recommended) b.classList.add('recommended');
+    b.type = 'button';
+    b.className = 'set-card';
+    const isActive = meta.id === app.activeSetId;
+    const isRecommended = recommended === meta.id;
+    if (isActive && !recommended) b.classList.add('active');
+    if (isRecommended) b.classList.add('recommended');
     const count = meta.id === ALL_SET_ID ? app.pool.cards.size : app.pool.setsIndex.get(meta.file)?.size || 0;
-    b.innerHTML = `${escapeHTML(meta.displayName)}<span class="set-meta">${count} cards</span>`;
+    b.innerHTML = `
+      ${isRecommended ? '<span class="set-card-flag">Start here</span>' : isActive && !recommended ? '<span class="set-card-flag">Studying</span>' : ''}
+      <span class="set-card-title">${escapeHTML(info?.title || meta.displayName)}</span>
+      ${info?.zh ? `<span class="set-card-zh" lang="zh-Hant">${info.zh}</span>` : ''}
+      ${info?.blurb ? `<span class="set-card-desc">${info.blurb}</span>` : ''}
+      <span class="set-card-meta"><span>${count.toLocaleString()} words</span>${info ? `<span>${info.level}</span>` : ''}</span>`;
     b.onclick = () => onPick(meta.id);
     target.appendChild(b);
   }
@@ -84,10 +123,10 @@ function activePanelId(): string | undefined {
 
 export function switchSet(id: string): void {
   // Hard cut: clear in-flight UI, no rating recorded.
-  ['btn-show', 'btn-again', 'btn-hard', 'btn-good', 'btn-easy', 'flash-next', 'mc-next', 'typing-next']
-    .forEach(x => { const el = $(x); if (el) el.style.display = 'none'; });
-  $c('flash-front').textContent = '';
-  $c('flash-back').style.display = 'none';
+  ['btn-show', 'rate-row', 'flash-next', 'mc-next', 'typing-next']
+    .forEach(x => { const el = $(x); if (el) el.hidden = true; });
+  const front = $('flash-front');
+  if (front) front.textContent = '';
   ['mc-feedback', 'mc-options', 'mc-question', 'typing-question'].forEach(x => { const el = $(x); if (el) el.innerHTML = ''; });
   setText('typing-feedback', '');
   const inp = $<HTMLInputElement>('typing-input');
@@ -99,6 +138,14 @@ export function switchSet(id: string): void {
   renderSetPicker();
   rerenderPanel(activePanelId());
 }
+
+const TAB_INTRO: Record<string, string> = {
+  flash: 'See a word, try to remember what it means, then check.',
+  mc: 'Pick the right meaning from four choices.',
+  typing: 'Type the answer from memory. Choose what to answer in below.',
+  stats: 'Look up any word from every set, and tap ▶ to hear it.',
+  review: 'How your week went, and which words are due, learned or missed.',
+};
 
 function rerenderPanel(panelId: string | undefined): void {
   if (panelId === 'panel-flash') showFlash();
@@ -119,6 +166,7 @@ function initTabs(): void {
       $('panel-' + name)?.setAttribute('aria-hidden', 'false');
       tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
       tab.setAttribute('aria-selected', 'true');
+      setText('tab-intro', TAB_INTRO[name] || '');
       const stats = name === 'stats';
       const row = $('set-picker-row'), note = $('set-picker-note');
       if (row) row.hidden = stats;
@@ -130,23 +178,23 @@ function initTabs(): void {
 
 // ===== Backup =====
 function initBackup(): void {
-  $('export-json')?.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(snapshot(app.pool), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'flashcards-progress.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('export-json')?.addEventListener('click', downloadBackup);
+
+  const fileInput = $<HTMLInputElement>('import-json-file');
+  const restoreBtn = $<HTMLButtonElement>('import-json');
+  fileInput?.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    setText('import-file-name', f ? f.name : 'Choose backup file');
+    if (restoreBtn) restoreBtn.disabled = !f;
   });
 
-  $('import-json')?.addEventListener('click', () => {
-    const f = $<HTMLInputElement>('import-json-file')?.files?.[0];
-    if (!f) { alert('Choose a file.'); return; }
+  restoreBtn?.addEventListener('click', () => {
+    const f = fileInput?.files?.[0];
+    if (!f) return;
     f.text().then(txt => {
-      let parsed;
-      try { parsed = parseBackup(JSON.parse(txt)); } catch { parsed = null; }
-      if (!parsed) { alert('Invalid JSON.'); return; }
+      let parsed, raw: { activity?: unknown } | null = null;
+      try { raw = JSON.parse(txt); parsed = parseBackup(raw); } catch { parsed = null; }
+      if (!parsed) { alert('That file isn\'t a progress backup. Choose a .json file you downloaded from this site.'); return; }
       for (const [key, p] of parsed.progress) {
         const existing = app.pool.cards.get(key);
         if (existing) { Object.assign(existing, p); continue; }
@@ -158,20 +206,25 @@ function initBackup(): void {
           sources: [], ...p,
         });
       }
+      if (raw?.activity) mergeActivity(raw.activity);
       persistNow();
       buildQueue();
       renderSetPicker();
       rerenderPanel(activePanelId());
-      alert('Imported.');
+      alert('Progress restored.');
     });
   });
 }
 
 export function initUI(): void {
   initTheme();
+  initTips();
   const help = $('help-modal');
   bindModal(help);
   $('help-btn')?.addEventListener('click', () => help && openModal(help));
+  const settings = $('settings-modal');
+  bindModal(settings);
+  $('settings-btn')?.addEventListener('click', () => settings && openModal(settings));
   bindModal($('set-picker-modal'));
   bindModal($('welcome-modal'));
   $('set-picker-btn')?.addEventListener('click', openSetPicker);

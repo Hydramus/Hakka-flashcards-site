@@ -1,12 +1,14 @@
 // Entry point. Bundled to /app.js by esbuild (see package.json).
 import { ALL_SET_ID, buildCardPool, loadAllSets, loadSetsManifest } from './data';
 import { loadVocabImageManifest } from './render';
-import { installUnlock } from './audio';
+import { installUnlock, loadAudioIndex } from './audio';
 import { initPersistence, loadProgress, persistNow } from './storage';
 import { app, buildQueue, getSavedSetId, indexSetNames, renderCounters, setActiveSetId, setEmptyHandler } from './state';
 import { initStudy, showEmptyFlashState, showFlash, syncTypingModeOptions } from './study';
 import { initLists } from './lists';
 import { initUI, renderSetPicker, showWelcome } from './ui';
+import { initPWA } from './pwa';
+import { initReport } from './report';
 
 // An empty touchstart listener makes iOS apply :active styles on tap
 // (the visual press feedback is in style.css, no JS needed).
@@ -16,11 +18,14 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 const setsPromise = loadSetsManifest().then(async sets => ({ sets, loaded: await loadAllSets(sets) }));
 const progressPromise = loadProgress();
 void loadVocabImageManifest();
+void loadAudioIndex();
 
 installUnlock();
 initUI();
+initPWA();
 initStudy();
 initLists();
+initReport();
 setEmptyHandler(showEmptyFlashState);
 initPersistence(() => app.pool);
 renderCounters();
