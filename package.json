@@ -1,0 +1,16 @@
+{
+  "name": "hakka-flashcards-site",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Static Hakka flashcards site. TypeScript in src/ts is bundled to app.js by esbuild.",
+  "scripts": {
+    "build": "esbuild src/ts/main.ts --bundle --format=iife --target=es2019,safari14 --minify --sourcemap --outfile=app.js",
+    "watch": "esbuild src/ts/main.ts --bundle --format=iife --target=es2019,safari14 --sourcemap --outfile=app.js --watch",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

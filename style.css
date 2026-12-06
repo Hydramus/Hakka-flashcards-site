@@ -637,3 +637,12 @@ body.light .play-tts-btn:hover { background: #e0e7f0; }
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
 }
+
+/* =========================
+   TONE COLOURS (classes instead of inline styles; set by render.ts)
+   ========================= */
+.t1{ color:var(--tone1); } .t2{ color:var(--tone2); } .t3{ color:var(--tone3); }
+.t4{ color:var(--tone4); } .t5{ color:var(--tone5); } .t6{ color:var(--tone6); }
+
+/* Paged lists: "Showing N of M…" line that also acts as the load-more sentinel */
+.list-more{ text-align:center; padding:12px 0 4px; min-height:1px; }

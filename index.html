@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hong Kong Fui Yong Hakka — Study</title>
   <link rel="stylesheet" href="style.css" />
+  <!-- Start fetching the data in parallel with app.js instead of after it. -->
+  <link rel="preload" href="Hakka%20Dictionary/manifest.json" as="fetch" crossorigin="anonymous" />
+  <link rel="preload" href="Hakka%20Dictionary/Hakka%20Vocabulary.csv" as="fetch" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://Chaak2.pythonanywhere.com" crossorigin="anonymous" />
 </head>
 <body>
   <div class="container">

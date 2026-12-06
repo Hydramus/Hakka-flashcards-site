@@ -116,11 +116,37 @@ A global picker above the tabs chooses the active set. Flashcards, Multiple Choi
 The **Backup** tab provides JSON export/import for your local progress.
 
 1. **Export**: Click "Export Progress" to download a JSON file with your full SRS state.
-2. **Import**: Use "Choose File" and "Import Progress" to restore from a backup. Older v1 backups are auto-migrated to the v2 card-pool shape.
+2. **Import**: Use "Choose File" and "Import Progress" to restore from a backup. Exports use the compact v3 format (only studied cards). v1 and v2 backups still import.
 
 > Manual CSV import was removed. Add new vocabulary by dropping CSV files into `Hakka Dictionary/` and rerunning the manifest script — see below.
 
 ## Local Development
+
+### Frontend source (TypeScript)
+
+The app's source is TypeScript in `src/ts/`. esbuild bundles it into `app.js`, which is committed so GitHub Pages can serve it with no build step on the host.
+
+```bash
+npm install          # once: installs esbuild + typescript (dev only)
+npm run watch        # rebuild app.js on every save while developing
+npm run check        # type-check, then a minified production build of app.js
+```
+
+Edit `src/ts/*.ts`, never `app.js` directly, and commit the rebuilt `app.js` (and `app.js.map`) with your change.
+
+| Module | What it does |
+|---|---|
+| `main.ts` | Bootstrap: starts data + progress loading in parallel, wires everything |
+| `data.ts` | Sets manifest, CSV fetch + parse, deduplicated card pool |
+| `storage.ts` | Progress (v3, studied cards only), migration from v2/v1, backup parsing |
+| `srs.ts` | Scheduling, stats, shuffling |
+| `audio.ts` | TTS: one reusable audio element unlocked on first tap, de-duplicated prefetch queue |
+| `render.ts` | Tone colouring, diacritics, card faces, optional vocab images |
+| `lists.ts` | Vocabulary + Reviewing lists, rendered in pages as you scroll |
+| `study.ts` | Flashcards, multiple choice, typing |
+| `ui.ts` | Theme, modals, set picker, tabs, backup |
+
+### Serving locally
 
 The app loads CSV and JSON files via `fetch()`, so it must be served over HTTP — opening `index.html` directly with `file://` will silently fail to load any vocabulary.
 
@@ -171,7 +197,7 @@ npx serve .
 ```
 Hakka-flashcards-site/
 ├── index.html                         # Main application interface
-├── app.js                             # Core application logic, SRS, set picker
+├── app.js                             # Built bundle (do not edit) — source in src/ts/
 ├── style.css                          # Styling and themes
 ├── Hakka Dictionary/
 │   ├── manifest.json                  # Auto-generated set manifest
