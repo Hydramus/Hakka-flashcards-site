@@ -1,0 +1,16 @@
+// Cloudflare Workers deployment (static assets).
+// Deploy a preview of the current files:   npm run deploy:preview
+// That stages exactly what git would publish into .deploy/ (scripts/stage-deploy.mjs)
+// and uploads it as a new version. The live site doesn't change until someone runs
+// `npx wrangler versions deploy`.
+{
+  "name": "hakka-flashcards-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./.deploy",
+    // Missing files get 404.html with a 404 status (not the home page).
+    "not_found_handling": "404-page",
+    // /index.html redirects to / (sw.js doesn't rely on that address).
+    "html_handling": "auto-trailing-slash"
+  }
+}

@@ -67,6 +67,13 @@ test.describe('hosting', () => {
     expect((await request.get('/_headers')).status()).toBe(404);
   });
 
+  test('only the site is published: no tests, source, notes or config', async ({ request }) => {
+    for (const path of ['/src/ts/main.ts', '/tests/fixtures.ts', '/functions/api/report.ts', '/scripts/generate_audio.py',
+      '/docs/word-list-issues.md', '/package.json', '/wrangler.jsonc', '/tsconfig.json', '/.gitignore']) {
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+  });
+
   test('every word list in the manifest is published', async ({ request }) => {
     const { sets } = await (await request.get('/Hakka%20Dictionary/manifest.json')).json();
     for (const s of sets) {

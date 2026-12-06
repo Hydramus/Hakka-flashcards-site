@@ -3,8 +3,9 @@
 // gitignored (and so never deployed) breaks the tests instead of the live site.
 //
 // "Would publish" = every file git tracks, plus new files that aren't ignored
-// (what `git add -A` would commit), as they are in the working folder now.
-// Pages deploys the repository as-is: there is no build step (app.js is committed).
+// (what `git add -A` would commit), as they are in the working folder now, minus
+// the files that are for developers rather than the site (DEV_ONLY below).
+// There is no build step on Cloudflare: app.js is committed.
 //
 // Usage: node scripts/stage-deploy.mjs [outDir]
 
@@ -18,12 +19,20 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_HEADER_RULES = 100;
 const MAX_HEADER_LINE = 2_000;
 
+// Kept out of the published site: tests, source, tooling, notes and config.
+// (fonts/README.md stays: it carries the font's licence.)
+const DEV_ONLY = [
+  /^tests\//, /^src\//, /^scripts\//, /^functions\//, /^docs\//,
+  /^(package(-lock)?\.json|tsconfig\.json|playwright\.config\.ts|wrangler\.jsonc|README\.md|LICENSE|\.gitignore)$/,
+];
+
 const root = process.cwd();
 const out = join(root, process.argv[2] || '.deploy');
 
 const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\0')
-  .filter(f => f && existsSync(f) && statSync(f).isFile()); // drop deleted files
+  .filter(f => f && existsSync(f) && statSync(f).isFile()) // drop deleted files
+  .filter(f => !DEV_ONLY.some(re => re.test(f)));
 
 const problems = [];
 if (files.length > MAX_FILES) problems.push(`${files.length} files; Cloudflare Pages allows ${MAX_FILES}.`);

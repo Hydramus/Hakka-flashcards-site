@@ -28,6 +28,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
     for (const [name, go] of SCREENS) {
       test(name, async ({ page }) => {
+        // The live site hides the report button until Turnstile is set up.
+        test.skip(name === 'report dialog' && !!process.env.BASE_URL, 'report button is hidden on the live site');
         await openApp(page);
         await go(page);
         await page.waitForTimeout(350); // let entrance animations finish before checking contrast

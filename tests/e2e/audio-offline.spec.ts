@@ -25,7 +25,9 @@ test('play button shows an error state when no audio can be fetched', async ({ p
 test.describe('offline', () => {
   test.use({ serviceWorkers: 'allow' });
   test.skip(({ isMobile }) => isMobile, 'one run is enough; it downloads every clip');
-  test.setTimeout(120_000);
+  // Saving 2,644 clips takes seconds locally and a few minutes over a real connection.
+  const SAVE_MS = process.env.BASE_URL ? 420_000 : 100_000;
+  test.setTimeout(SAVE_MS + 30_000);
 
   test('after one visit, the site and its saved audio work without internet', async ({ page, context, allow }) => {
     allow(/ERR_INTERNET_DISCONNECTED/);
@@ -37,7 +39,7 @@ test.describe('offline', () => {
     await page.click('#settings-btn');
     await expect(page.locator('#offline-setting')).toBeVisible();
     await page.click('#offline-btn');
-    await expect(page.locator('#offline-status')).toContainText('Audio works offline', { timeout: 100_000 });
+    await expect(page.locator('#offline-status')).toContainText('Audio works offline', { timeout: SAVE_MS });
     await page.keyboard.press('Escape');
 
     await context.setOffline(true);
