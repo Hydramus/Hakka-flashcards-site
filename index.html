@@ -14,11 +14,11 @@
   <meta name="theme-color" content="#F5F6FB" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="style.css" />
-  <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
   <!-- Start fetching the data in parallel with app.js instead of after it. -->
   <link rel="preload" href="Hakka%20Dictionary/manifest.json" as="fetch" crossorigin="anonymous" />
   <link rel="preload" href="Hakka%20Dictionary/Hakka%20Vocabulary.csv" as="fetch" crossorigin="anonymous" />
-  <link rel="preload" href="audio/index.json" as="fetch" crossorigin="anonymous" />
+  <link rel="preload" href="audio/index.json" as="fetch" crossorigin="anonymous" fetchpriority="low" />
   <link rel="preconnect" href="https://Chaak2.pythonanywhere.com" crossorigin="anonymous" />
 </head>
 <body>
@@ -37,7 +37,7 @@
     </symbol>
   </svg>
 
-  <div class="page">
+  <div class="page" data-words="loading">
     <header class="masthead">
       <div class="brand">
         <svg class="hat brand-hat" aria-hidden="true"><use href="#hat" /></svg>
@@ -96,6 +96,11 @@
     <p class="tab-intro" id="tab-intro" aria-live="polite">Try to remember what each word means, then check.</p>
 
     <!-- How the card asks (src/ts/study.ts): shared by Flashcards and Quiz -->
+    <div class="prompt-wrap" id="prompt-wrap">
+    <button type="button" class="prompt-toggle" id="prompt-toggle" aria-expanded="false" aria-controls="prompt-choice">
+      <span class="sr-only">How the card asks: </span><span id="prompt-toggle-label">Read</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+    </button>
     <fieldset class="prompt-choice" id="prompt-choice">
       <legend class="sr-only">How the card asks</legend>
       <div class="segmented">
@@ -105,16 +110,29 @@
       </div>
       <button type="button" class="info" data-tip="Read: the characters and spelling. Both: the same, and the word plays. Listen: only the sound; you see how it's written when you check." aria-label="What Read, Both and Listen mean">i</button>
     </fieldset>
+    </div>
 
     <main>
+      <!-- Shown instead of the cards (.page[data-words]) until the words are here -->
+      <div class="words-status words-loading" role="status">Loading words…</div>
+      <div class="words-status words-failed" role="alert">
+        <h2>Couldn't load the words</h2>
+        <p>Check your internet connection, then try again. Your progress is safe.</p>
+        <button type="button" class="btn primary words-retry">Try again</button>
+      </div>
+      <div class="words-status words-partial">
+        <p>Some word lists couldn't be loaded, so words may be missing.</p>
+        <button type="button" class="btn words-retry">Try again</button>
+      </div>
+
       <!-- FLASHCARDS -->
       <section class="tabpanel" id="panel-flash" aria-hidden="false" aria-labelledby="tab-flash">
         <div class="study-card">
-          <div class="face" id="flash-front"></div>
+          <div class="face" id="flash-front" tabindex="-1"></div>
           <div id="flash-back" hidden></div>
           <div class="study-actions">
-            <button type="button" id="btn-show" class="btn primary big">Show answer <kbd>Space</kbd></button>
-            <div id="rate-row" class="rate-block" hidden>
+            <button type="button" id="btn-show" class="btn primary big" hidden>Show answer <kbd>Space</kbd></button>
+            <div id="rate-row" class="rate-block action-bar" hidden>
               <p class="rate-prompt">How well did you know it?</p>
               <div class="rate-row">
                 <button type="button" id="btn-again" class="btn rate again"></button>
@@ -123,11 +141,14 @@
                 <button type="button" id="btn-easy" class="btn rate easy"></button>
               </div>
             </div>
-            <button type="button" id="flash-next" class="btn ghost" hidden>Skip <kbd>S</kbd></button>
+            <div class="minor-actions">
+              <button type="button" id="flash-undo" class="btn ghost" hidden></button>
+              <button type="button" id="flash-next" class="btn ghost" hidden>Skip <kbd>S</kbd></button>
+            </div>
           </div>
         </div>
         <p class="queue-info" id="queue-info"></p>
-        <div id="flash-empty" class="empty-state" hidden>
+        <div id="flash-empty" class="empty-state" tabindex="-1" hidden>
           <svg class="hat empty-hat" aria-hidden="true"><use href="#hat" /></svg>
           <h2>All caught up!</h2>
           <p>You've studied every word that's ready in this set. Words come back when they're due, so check in tomorrow, or keep going now.</p>
@@ -141,11 +162,13 @@
       <!-- QUIZ -->
       <section class="tabpanel" id="panel-mc" aria-hidden="true" aria-labelledby="tab-mc">
         <div class="study-card">
-          <div id="mc-question" class="face"></div>
+          <div id="mc-question" class="face" tabindex="-1"></div>
           <div id="mc-options" class="options"></div>
           <div id="mc-feedback" class="study-note"></div>
           <div class="study-actions">
-            <button type="button" id="mc-next" class="btn primary big" hidden>Next word</button>
+            <div class="action-bar next-bar" id="mc-done" hidden>
+              <button type="button" id="mc-next" class="btn primary big">Next word</button>
+            </div>
           </div>
         </div>
       </section>
@@ -166,10 +189,14 @@
           <div class="typing-box">
             <input id="typing-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Type the English meaning" aria-label="Your answer" />
             <p class="input-hint">Press Enter to check</p>
+            <button type="button" id="typing-dont-know" class="btn ghost">I don't know</button>
           </div>
           <div id="typing-feedback" class="study-note"></div>
           <div class="study-actions">
-            <button type="button" id="typing-next" class="btn primary big" hidden>Next word</button>
+            <div class="action-bar next-bar" id="typing-done" hidden>
+              <button type="button" id="typing-right" class="btn big" hidden>I was right</button>
+              <button type="button" id="typing-next" class="btn primary big">Next word</button>
+            </div>
           </div>
         </div>
       </section>
@@ -226,6 +253,8 @@
   <template id="tip-tones"><!-- filled in by tips.ts --></template>
 
   <!-- Help -->
+  <div id="announce" class="sr-only" aria-live="polite"></div>
+
   <div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="help-title">
     <div class="modal-backdrop"></div>
     <div class="modal-content" role="document" tabindex="-1">
@@ -242,12 +271,12 @@
 
       <h3>Practice</h3>
       <dl class="help-list">
-        <dt>Flashcards</dt><dd>Try to remember what the word means, then tap <em>Show answer</em>. Say how well you knew it, and the app schedules the next review.</dd>
+        <dt>Flashcards</dt><dd>Try to remember what the word means, then tap <em>Show answer</em>. Say how well you knew it, and the app schedules the next review. Tapped the wrong one? Undo it on the next card.</dd>
         <dt>Quiz</dt><dd>Pick the right meaning from four choices.</dd>
-        <dt>Typing</dt><dd>Type the meaning in English or Mandarin, or type the pronunciation with tone numbers.</dd>
-        <dt>Read, Both, Listen</dt><dd>Above Flashcards and Quiz, choose how a word is shown: written, written with its sound, or by sound alone. In Listen, you see how it's written when you check.</dd>
+        <dt>Typing</dt><dd>Type the meaning in English or Mandarin, or type the pronunciation with tone numbers. If your answer means the same thing, tap <em>I was right</em>.</dd>
+        <dt>Read, Both, Listen</dt><dd>In Flashcards and Quiz, choose how a word is shown: written, written with its sound, or by sound alone. In Listen, you see how it's written when you check.</dd>
       </dl>
-      <p class="help-keys">Keyboard: <kbd>Space</kbd> shows the answer or replays the audio, <kbd>P</kbd> plays the word, <kbd>1</kbd>–<kbd>4</kbd> rate a card, <kbd>S</kbd> skips it.</p>
+      <p class="help-keys">Keyboard: <kbd>Space</kbd> shows the answer or replays the audio, <kbd>P</kbd> plays the word, <kbd>1</kbd>–<kbd>4</kbd> rate a card or pick a quiz answer, <kbd>U</kbd> undoes a rating, <kbd>S</kbd> skips a card.</p>
 
       <h3>Reading the pronunciation</h3>
       <div id="help-tones"></div>
@@ -290,6 +319,14 @@
           <p>Easier on the eyes at night.</p>
         </div>
         <button type="button" id="theme-toggle" class="switch" role="switch" aria-checked="false" aria-label="Dark mode"><span></span></button>
+      </div>
+
+      <div class="setting">
+        <div>
+          <h3>Play the word with the answer</h3>
+          <p>When this is off, tap ▶ to hear it.</p>
+        </div>
+        <button type="button" id="sound-toggle" class="switch" role="switch" aria-checked="true" aria-label="Play the word with the answer"><span></span></button>
       </div>
 
       <div class="setting setting-stack" id="install-setting" hidden>

@@ -137,10 +137,14 @@ Edit `src/ts/*.ts`, never `app.js` directly, and commit the rebuilt `app.js` (an
 | Module | What it does |
 |---|---|
 | `main.ts` | Bootstrap: starts data + progress loading in parallel, wires everything |
+| `loader.ts` | Loads the chosen set first, then the rest; retry after a failure |
 | `data.ts` | Sets manifest, CSV fetch + parse, deduplicated card pool |
 | `storage.ts` | Progress (v3, studied cards only), migration from v2/v1, backup parsing |
 | `srs.ts` | Scheduling, stats, shuffling |
 | `audio.ts` | TTS: one reusable audio element unlocked on first tap, de-duplicated prefetch queue |
+| `tones.ts` | Which tone each character carries |
+| `answers.ts` | Marks typed answers |
+| `search.ts` | Dictionary matching and ranking |
 | `render.ts` | Tone colouring, diacritics, card faces, optional vocab images |
 | `lists.ts` | Vocabulary + Reviewing lists, rendered in pages as you scroll |
 | `study.ts` | Flashcards, multiple choice, typing |

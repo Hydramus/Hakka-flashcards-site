@@ -47,6 +47,11 @@ export interface CardPool {
   cards: Map<string, Card>;
   /** set file name -> card keys */
   setsIndex: Map<string, Set<string>>;
+  /** Saved progress for words not in the pool: their word list hasn't loaded yet, or
+   * failed to load this time. Not shown, but always saved again so it isn't lost. */
+  unplaced: Map<string, Progress>;
+  /** Saved text for some of those (words not in any list keep their own text). */
+  unplacedText: Map<string, Partial<Row>>;
 }
 
 export interface LoadedSet {

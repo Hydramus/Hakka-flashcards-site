@@ -9,7 +9,7 @@ falls back to the live API for anything missing (e.g. a word added to a CSV
 since the last run).
 
 The hash is 32-bit FNV-1a over the UTF-16 code units of the trimmed
-pronunciation; src/ts/audio.ts computes the same thing in the browser.
+pronunciation as shown on the card; src/ts/cliphash.ts computes the same thing in the browser.
 
 It is gentle on the shared TTS server: one request at a time, a pause between
 requests, backoff on errors. It is resumable: existing clips are skipped, so
@@ -28,6 +28,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -55,7 +56,7 @@ BACKOFF_S = [5, 15, 45, 120]
 MAX_CONSECUTIVE_FAILS = 5  # then stop: the server is probably down; rerun later
 HEALTH_CHECK_PRON = "ngit5"  # a word the server is known to read, to tell "down" from "can't read this"
 # Pronunciations the server answers with an error while it reads other words fine
-# (usually a typo in the CSV, or a dash in a two-part saying). Skipped on later runs;
+# (usually a typo in the CSV). Skipped on later runs;
 # see docs/word-list-issues.md. A corrected spelling is a new pronunciation, so it's tried.
 UNREADABLE_PATH = REPO_ROOT / "scripts" / "tts-unreadable.txt"
 INDEX_EVERY = 25           # rewrite index.json this often, so partial runs are usable
@@ -70,9 +71,15 @@ def fnv1a(s: str) -> str:
     return f"{h:08x}"
 
 
+def spoken_text(pron: str) -> str:
+    """What to send to the server, which can't read punctuation: spaces instead.
+    Must match spokenText() in src/ts/cliphash.ts. Cards still show the original."""
+    return " ".join(re.sub(r"[,.;:!?，。；：！？、–—-]", " ", pron).split())
+
+
 def tts_url(pron: str) -> str:
     # quote() with these safe chars matches JavaScript's encodeURIComponent.
-    encoded = quote(pron, safe="-_.!~*'()")
+    encoded = quote(spoken_text(pron), safe="-_.!~*'()")
     return f"{TTS_API_URL}/{encoded}?voice={VOICE}&speed={SPEED}"
 
 
@@ -191,9 +198,9 @@ def main() -> int:
                 fails = 0
                 break
             except Exception as e:  # noqa: BLE001 - report and retry anything
-                # An error for this phrase while the server reads other words: the phrase
-                # itself is the problem, so retrying won't help.
-                if isinstance(e, requests.HTTPError) and server_reads_words(session):
+                # A 500 for this phrase while the server reads other words: the phrase itself
+                # is the problem, so retrying won't help. (502-504 are passing hiccups.)
+                if isinstance(e, requests.HTTPError) and e.response.status_code == 500 and server_reads_words(session):
                     unreadable.add(pron)
                     save_unreadable(unreadable)
                     print(f"  UNREADABLE {pron!r}: {e.response.status_code if e.response is not None else ''}", file=sys.stderr)

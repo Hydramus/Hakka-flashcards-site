@@ -179,6 +179,13 @@ export function parseBackup(json: unknown): LoadedProgress | null {
 export function snapshot(pool: CardPool): StateV3 {
   const cards: Record<string, Packed> = {};
   const extra: Record<string, ExtraText> = {};
+  for (const [key, p] of pool.unplaced) {
+    cards[key] = pack(p);
+    const t = pool.unplacedText.get(key);
+    if (t?.hakka_chars && t.pronunciation) {
+      extra[key] = { c: t.hakka_chars, p: t.pronunciation, m: t.mandarin || undefined, d: t.chinese_def || undefined, e: t.english || undefined };
+    }
+  }
   for (const [key, c] of pool.cards) {
     if (!hasProgress(c)) continue;
     cards[key] = pack(c);

@@ -120,6 +120,12 @@ export async function openApp(page: Page, opts: { setId?: string; storage?: Reco
   await expect(page.locator('#flash-front .hanzi')).toBeVisible({ timeout: 15_000 });
 }
 
+/** On phones, Read / Both / Listen is folded behind a button on the card: open it. */
+export async function openPrompt(page: Page): Promise<void> {
+  const toggle = page.locator('#prompt-toggle');
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 export async function reveal(page: Page): Promise<void> {
   await page.click('#btn-show');
   await expect(page.locator('#rate-row')).toBeVisible();
