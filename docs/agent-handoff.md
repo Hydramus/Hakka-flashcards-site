@@ -21,7 +21,7 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
   - in Listen, a word without a pre-made clip (`hasClip()` in `audio.ts`) shows its writing with a note instead of a silent card;
   - **P** replays the word on desktop; tests are in `tests/e2e/prompt.spec.ts`.
 - **Pre-made audio:**
-  - `audio/<fnv1a32>.mp3` for 2,773 of 2,779 pronunciations, with `audio/index.json` listing which exist.
+  - `audio/<fnv1a32>.mp3` for 2,778 of 2,779 pronunciations, with `audio/index.json` listing which exist.
   - The site plays the local clip and falls back to the live hkilang TTS server.
   - The filename is the FNV-1a hash of the trimmed pronunciation, identical in `src/ts/cliphash.ts` and `scripts/generate_audio.py`. `tests/unit/cliphash.spec.ts` checks both agree for every word.
   - `scripts/generate_audio.py` fetches only missing clips, one at a time. Punctuation is sent as a space (`spoken_text()` / `spokenText()`), because the server can't read it. It records pronunciations the server can't read in `scripts/tts-unreadable.txt`.
@@ -32,7 +32,7 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
   - Hidden while `TURNSTILE_SITE_KEY` in `src/ts/reportconfig.ts` is empty, apart from localhost, where Cloudflare's test key shows it.
   - **The server code is written as a Pages Function and does not run on the Worker yet.** See open task 1.
 - **Accessibility:** focus goes back to the opener before `aria-hidden` and `inert` are set on dialogs; flashcard shortcuts yield to keyboard-focused controls and are off while a dialog is open; AA contrast; accessible names include the visible text.
-- **Notes for humans:** `docs/word-list-issues.md` (6 words without audio, with causes) and `docs/report-button-setup.md` (token and Turnstile setup, written for Pages; see open task 1).
+- **Notes for humans:** `docs/word-list-issues.md` (audio gaps and spellings to check) and `docs/report-button-setup.md` (token and Turnstile setup, written for Pages; see open task 1).
 
 ## Commands
 
@@ -67,7 +67,7 @@ python3 scripts/generate_audio.py [--dry-run] [--retry-unreadable]   # needs ffm
    - Secrets go in with `npx wrangler secret put GITHUB_TOKEN` and `npx wrangler secret put TURNSTILE_SECRET_KEY`.
    - Update `docs/report-button-setup.md` from Pages screens to Workers, and keep `tests/unit/report-function.spec.ts` passing.
    - The button is shown by setting `TURNSTILE_SITE_KEY`. That waits on decision 3.
-2. **The 6 CSV corrections in `docs/word-list-issues.md`** (3 typos, 3 untoned `ng`). The suggestions have evidence from other entries, but a Hakka speaker must confirm them. Don't apply them unconfirmed.
+2. **The spelling to check in `docs/word-list-issues.md`.** A Hakka speaker must confirm it. Don't apply it unconfirmed.
 
 ## Decisions for the repo owner (not the agent)
 

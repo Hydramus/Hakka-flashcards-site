@@ -2,30 +2,18 @@
 
 Last checked: 26 December 2026.
 
-**6 of the 2,779 pronunciations have no audio.** The voice server (hkilang's Hong Kong Hakka TTS) returns an error for them because of how they're spelled in the word lists. A Hakka speaker needs to confirm the corrections below.
+**1 of the 2,779 pronunciations has no audio:** 倒 (cut down a tree), `Hakka Vocabulary.csv` line 1662. Its pronunciation is `zam3 (訓讀)`; the note (a reading by meaning) is part of the text, and the voice server can't read it. The repo owner chose to leave it as it is.
 
 Already fixed:
 
-- **Punctuation (126 entries, including all 125 riddles; one riddle still fails, see `ng` below).** The server can't read `,` `–` `.` `;`, so the site and the generator now send a space instead. Cards still show the punctuation.
+- **Punctuation (126 entries, including all 125 riddles).** The server can't read `,` `–` `.` `;`, so the site and the generator now send a space instead. Cards still show the punctuation.
 - **Stray `$` (6 entries).** Removed from the word lists.
+- **Typos (2 entries).** 鵝卵石 is `ngo2 lon3 sak6` (was `1on3`, with the digit 1) and 鬥木佬 is `dau4 muk5 lau3` (was `lau35`).
+- **魚 with no tone (3 entries).** 鮮魚缽, 更精都食鹹魚頭 and 哎條魚走，哎條魚大 now use `ng2`, as in the 5 other words with 魚.
 
-## Other typos (3 entries; please check)
+## Please check
 
-| File | Line | Characters | Pronunciation now | Suggested | Why |
-|---|---|---|---|---|---|
-| Hakka Vocabulary.csv | 73 | 鵝卵石 (pebble) | `ngo2 1on3 sak6` | `ngo2 lon3 sak6`? | The digit `1` was probably meant to be the letter `l`. Elsewhere 卵 is spelled `lon3` (3 times) and `lin3` (4 times), so please confirm which. |
-| Hakka Vocabulary.csv | 1026 | 鬥木佬 (carpenter) | `dau4 muk5 lau35` | `dau4 muk5 lau3` | Two tone numbers. 佬 is `lau3` in 19 other entries. |
-| Hakka Vocabulary.csv | 1662 | 倒 (cut down a tree) | `zam3 (訓讀)` | `zam3` | The note `(訓讀)` (a reading by meaning) is in the pronunciation column. It could move to the Mandarin or English column. |
-
-## `ng` with no tone number (3 entries; please check)
-
-In all three, `ng` is 魚 (fish). 魚 is spelled `ng2` in 5 other entries, which suggests `ng2`, but please confirm.
-
-| File | Line | Characters | Pronunciation now | Suggested |
-|---|---|---|---|---|
-| flashcards-三字熟語.csv | 104 | 鮮魚缽 | `sien1 ng bat5` | `sien1 ng2 bat5` |
-| flashcards-五字以上.csv | 45 | 更精都食鹹魚頭 | `an4 ziang1 du1 sit6 ham2 ng teu2` | `… ham2 ng2 teu2` |
-| flashcards-歇後語謎語.csv | 22 | 哎條魚走，哎條魚大 | `ai4 tiau2 ng zeu3, ai4 tiau4 ng tai4` | `ai4 tiau2 ng2 zeu3, ai4 tiau4 ng2 tai4` |
+- `flashcards-歇後語謎語.csv` line 22, 哎條魚走，哎條魚大: 條 is `tiau2` in the first half and `tiau4` in the second. It's `tiau2` everywhere else, so the second is probably a typo.
 
 ## Before editing a pronunciation
 
