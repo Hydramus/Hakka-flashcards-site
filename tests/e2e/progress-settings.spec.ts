@@ -1,4 +1,5 @@
 import { test, expect, openApp, reveal } from '../fixtures';
+import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const dayKeyAgo = (n: number) => {
@@ -42,6 +43,53 @@ test('backup downloads progress and history; restore brings them back', async ({
   await fresh.click('#import-json');
   await expect(fresh.locator('#set-learned')).toHaveText('1');
   await fresh.close();
+});
+
+// A word list can fail to load for one visit (bad connection, host error).
+const CORE_LIST = (u: URL) => decodeURIComponent(u.pathname).endsWith('/Hakka Vocabulary.csv');
+const savedCards = (page: Page) => page.evaluate(() =>
+  Object.keys(JSON.parse(localStorage.getItem('srs_cards_v3') || '{"cards":{}}').cards).length);
+
+test('progress survives a visit where its word list fails to load', async ({ page, allow }) => {
+  allow(/503/);
+  await openApp(page);
+  await reveal(page);
+  await page.click('#btn-good');
+  await expect.poll(() => savedCards(page)).toBe(1);
+
+  await page.route(CORE_LIST, r => r.fulfill({ status: 503, body: '' }));
+  await page.evaluate(() => localStorage.setItem('active_set_v1', 'idiom-4'));
+  await page.reload();
+  await reveal(page);
+  await page.click('#btn-good');
+  await expect.poll(() => savedCards(page)).toBe(2);
+
+  await page.unroute(CORE_LIST);
+  await page.evaluate(() => localStorage.setItem('active_set_v1', 'core'));
+  await page.reload();
+  await expect(page.locator('#set-learned')).toHaveText('1');
+});
+
+test('restoring a backup keeps progress for a word list that failed to load', async ({ page, allow }) => {
+  allow(/503/);
+  await openApp(page);
+  await reveal(page);
+  await page.click('#btn-good');
+  await expect.poll(() => savedCards(page)).toBe(1); // no save left pending to undo the clearing below
+  await page.click('#settings-btn');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-json')]);
+  const file = await download.path();
+
+  await page.route(CORE_LIST, r => r.fulfill({ status: 503, body: '' }));
+  await page.evaluate(() => { localStorage.removeItem('srs_cards_v3'); localStorage.setItem('active_set_v1', 'idiom-4'); });
+  await page.reload();
+  await expect(page.locator('#flash-front .hanzi')).toBeVisible();
+  expect(await savedCards(page)).toBe(0);
+  await page.click('#settings-btn');
+  await page.setInputFiles('#import-json-file', file!);
+  page.on('dialog', d => { void d.accept(); });
+  await page.click('#import-json');
+  await expect.poll(() => savedCards(page)).toBe(1);
 });
 
 test('restoring a file that is not a backup explains what went wrong', async ({ page }) => {

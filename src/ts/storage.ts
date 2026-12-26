@@ -179,6 +179,7 @@ export function parseBackup(json: unknown): LoadedProgress | null {
 export function snapshot(pool: CardPool): StateV3 {
   const cards: Record<string, Packed> = {};
   const extra: Record<string, ExtraText> = {};
+  for (const [key, p] of pool.unplaced) cards[key] = pack(p);
   for (const [key, c] of pool.cards) {
     if (!hasProgress(c)) continue;
     cards[key] = pack(c);

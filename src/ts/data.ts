@@ -100,6 +100,7 @@ const uid = () => (++uidCounter).toString(36) + Date.now().toString(36);
 export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): CardPool {
   const cards = new Map<string, Card>();
   const setsIndex = new Map<string, Set<string>>();
+  const unplaced: CardPool['unplaced'] = new Map();
 
   for (const { meta, rows } of loadedSets) {
     const keysForSet = new Set<string>();
@@ -121,10 +122,11 @@ export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): C
   }
 
   // Cards with progress that are not in any CSV (orphans) still show, using saved text.
+  // Without text (e.g. their CSV failed to load) they can't show, but must be kept.
   for (const [key, p] of saved.progress) {
     if (cards.has(key)) continue;
     const t = saved.extra.get(key);
-    if (!t || !t.hakka_chars || !t.pronunciation) continue;
+    if (!t || !t.hakka_chars || !t.pronunciation) { unplaced.set(key, p); continue; }
     cards.set(key, {
       id: uid(),
       hakka_chars: t.hakka_chars,
@@ -137,5 +139,5 @@ export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): C
     });
   }
 
-  return { cards, setsIndex };
+  return { cards, setsIndex, unplaced };
 }

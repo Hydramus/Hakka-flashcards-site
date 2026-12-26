@@ -7,7 +7,7 @@ import { setTitle } from './setinfo';
 import type { Card, CardPool, SetMeta } from './types';
 
 export const app = {
-  pool: { cards: new Map(), setsIndex: new Map() } as CardPool,
+  pool: { cards: new Map(), setsIndex: new Map(), unplaced: new Map() } as CardPool,
   sets: [] as SetMeta[],
   activeSetId: null as string | null,
   queue: [] as string[],

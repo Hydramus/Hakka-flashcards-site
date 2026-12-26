@@ -26,6 +26,19 @@ test('intervals never get shorter as the rating improves', () => {
   }
 });
 
+test('second review: fixed steps after Good, and never sooner than last time after Easy', () => {
+  const second = (first: 'Good' | 'Easy') => (['Hard', 'Good', 'Easy'] as const).map(r => {
+    const c = newCard();
+    schedule(c, first);
+    schedule(c, r);
+    return c.interval || 0;
+  });
+  expect(second('Good')).toEqual([1, 2, 3]);
+  const afterEasy = second('Easy');
+  expect(Math.min(...afterEasy)).toBeGreaterThan(4);
+  expect(afterEasy).toEqual([...afterEasy].sort((a, b) => a - b));
+});
+
 test('Forgot resets progress and lowers ease; Good grows the interval', () => {
   const c = { ...newCard(), reps: 4, interval: 10, ease: 2.5 };
   schedule(c, 'Again');

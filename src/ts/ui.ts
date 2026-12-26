@@ -201,7 +201,7 @@ function initBackup(): void {
         const existing = app.pool.cards.get(key);
         if (existing) { Object.assign(existing, p); continue; }
         const t = parsed.extra.get(key);
-        if (!t || !t.hakka_chars || !t.pronunciation) continue;
+        if (!t || !t.hakka_chars || !t.pronunciation) { app.pool.unplaced.set(key, p); continue; }
         app.pool.cards.set(key, {
           id: key, hakka_chars: t.hakka_chars, pronunciation: t.pronunciation,
           mandarin: t.mandarin || '', chinese_def: t.chinese_def || '', english: t.english || '',

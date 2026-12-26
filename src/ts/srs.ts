@@ -19,7 +19,9 @@ export function schedule(card: Card, rating: Rating): void {
     if (card.reps === 0) {
       // Easy was 4/24 (4 hours), which came back sooner than Good (1 day).
       card.interval = q === 3 ? 4 : q === 2 ? 1 : 0.5;
-    } else if (card.reps === 1) {
+    } else if (card.reps === 1 && card.interval <= 1) {
+      // Second step after Hard or Good. After Easy (4 days) these fixed steps would
+      // bring the word back sooner than last time, so it grows by ease below instead.
       card.interval = q === 3 ? 3 : q === 2 ? 2 : 1;
     } else {
       card.ease = Math.max(1.3, card.ease + (q - 1) * 0.05 - 0.02);
