@@ -11,7 +11,7 @@
 //
 // Bump SHELL_CACHE when the list below changes. AUDIO_CACHE must match pwa.ts.
 
-const SHELL_CACHE = 'shell-v2';
+const SHELL_CACHE = 'shell-v3';
 const AUDIO_CACHE = 'audio-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -22,7 +22,7 @@ const SHELL_FILES = [
   'app.js',
   'favicon.svg',
   'manifest.webmanifest',
-  'fonts/fredoka-latin.woff2',
+  'fonts/bricolage-grotesque.woff2',
   'icons/icon-192.png',
   'audio/index.json',
   'Hakka%20Dictionary/manifest.json',
