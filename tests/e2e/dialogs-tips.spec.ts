@@ -35,12 +35,12 @@ test('closed dialogs cannot be reached with Tab', async ({ page }) => {
   for (const { dialog } of DIALOGS) expect(await page.locator(dialog).evaluate(el => (el as HTMLElement).inert)).toBe(true);
 });
 
-test('tips open on tap and close on an outside tap or Esc', async ({ page }) => {
+test('tips open on tap and close on an outside tap or Esc', async ({ page, isMobile }) => {
   await openApp(page);
   const bubble = page.locator('#tip-bubble');
-  await page.click('#set-picker-row .info');
+  await page.click(isMobile ? '#score-chip' : '#set-picker-row .info'); // phones show just "N to study"
   await expect(bubble).toBeVisible();
-  await expect(bubble).toContainText('To study');
+  await expect(bubble).toContainText(isMobile ? 'Correct answers' : 'To study');
   await page.click('h1');
   await expect(bubble).toBeHidden();
 

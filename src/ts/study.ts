@@ -3,10 +3,11 @@ import { $, $c } from './dom';
 import { backHTML, frontHTML, noRecordingHTML, type CardPrompt } from './render';
 import { hasClip, playTTS, prefetchTTS } from './audio';
 import { DAY, sample, schedule, shuffle, updateCardStats } from './srs';
-import { persistSoon } from './storage';
-import { recordAnswer } from './activity';
+import { cardKeyOf, persistSoon, progressFieldsOf } from './storage';
+import { correctLastAnswer, recordAnswer } from './activity';
+import { markAnswer, type AnswerMode } from './answers';
 import {
-  activeSetSchema, app, buildQueue, bumpStreak, currentFlashCard, currentSetCards, prefetchUpcoming,
+  activeSetSchema, advanceQueue, app, bumpStreak, currentFlashCard, currentSetCards, prefetchUpcoming, renderWordsStatus, skipCurrent,
 } from './state';
 import type { Card, Rating } from './types';
 
@@ -44,9 +45,9 @@ function labelRatings(card: Card): void {
 // A little variety in the feedback.
 const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
 const RIGHT = ['Correct!', 'Nice!', 'You got it!', 'Well remembered!'];
-const WRONG = ['Not quite', 'Almost! Here it is', 'Not this time'];
-const resultTag = (ok: boolean) =>
-  `<div class="result ${ok ? 'correct' : 'incorrect'}" role="status">${pick(ok ? RIGHT : WRONG)}</div>`;
+const WRONG = ['Not quite', 'Not this time'];
+const resultTag = (ok: boolean, text = pick(ok ? RIGHT : WRONG)) =>
+  `<div class="result ${ok ? 'correct' : 'incorrect'}" role="status">${text}</div>`;
 
 /** Update a card's counts and the daily activity log for one answer. */
 function answer(card: Card, ok: boolean): void {
@@ -78,7 +79,27 @@ function renderFront(el: HTMLElement, card: Card, hint: string): void {
 let mcCard: Card | null = null;
 let mcAnswered = false;
 
+// On phones the choice is folded behind a small button on the card.
+function openPromptMenu(open: boolean): void {
+  $c('prompt-wrap').classList.toggle('open', open);
+  $c('prompt-toggle').setAttribute('aria-expanded', String(open));
+}
+function initPromptMenu(): void {
+  const wrap = $c('prompt-wrap'), toggle = $c('prompt-toggle');
+  toggle.onclick = () => openPromptMenu(!wrap.classList.contains('open'));
+  document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) openPromptMenu(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !wrap.classList.contains('open')) return;
+    openPromptMenu(false);
+    toggle.focus();
+  });
+}
+const PROMPT_NAMES: Record<CardPrompt, string> = { read: 'Read', both: 'Both', listen: 'Listen' };
+const labelPrompt = () => { $c('prompt-toggle-label').textContent = PROMPT_NAMES[cardPrompt]; };
+
 function initPrompt(): void {
+  initPromptMenu();
+  labelPrompt();
   const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="card-prompt"]'));
   for (const r of radios) {
     r.checked = r.value === cardPrompt;
@@ -87,7 +108,8 @@ function initPrompt(): void {
       cardPrompt = r.value as CardPrompt;
       try { localStorage.setItem(PROMPT_KEY, cardPrompt); } catch { /* ignore */ }
       // Picked with the mouse: let Space go back to "Show answer" rather than the radio.
-      if (lastInput === 'pointer') r.blur();
+      if (lastInput === 'pointer') { r.blur(); openPromptMenu(false); }
+      labelPrompt();
       // Redraw the card you're on, unless you've already answered it.
       const front = $('flash-front');
       if (front && isVisible(front) && isShown('btn-show')) showFlash();
@@ -124,6 +146,7 @@ function revealAudio(card: Card): void {
 }
 
 export function showFlash(): void {
+  if (!renderWordsStatus()) return;
   const card = currentFlashCard();
   if (!card) { showEmptyFlashState(true); return; }
   showEmptyFlashState(false);
@@ -157,14 +180,13 @@ function rateFlash(rating: Rating): void {
   answer(card, rating !== 'Again');
   if (rating !== 'Again') bumpStreak();
   persistSoon();
-  buildQueue();
+  advanceQueue(cardKeyOf(card));
   showFlash();
 }
 
 function skipFlash(): void {
   if (app.index == null) return;
-  app.queue.splice(app.index, 1);
-  app.index = app.queue.length ? Math.min(app.index, app.queue.length - 1) : null;
+  skipCurrent();
   showFlash();
 }
 
@@ -218,11 +240,12 @@ function pickCard(cards: Card[]): { card: Card; hasDue: boolean } {
 }
 
 export function nextMC(): void {
+  if (!renderWordsStatus()) return;
   const cards = currentSetCards();
-  const q = $c('mc-question'), box = $c('mc-options'), fb = $c('mc-feedback'), btnNext = $c('mc-next');
+  const q = $c('mc-question'), box = $c('mc-options'), fb = $c('mc-feedback'), btnNext = $c('mc-next'), done = $c('mc-done');
   if (!cards.length) {
     q.textContent = 'This set has no words yet.';
-    box.innerHTML = ''; fb.textContent = ''; btnNext.hidden = true;
+    box.innerHTML = ''; fb.textContent = ''; done.hidden = true;
     return;
   }
   const { card: correct, hasDue } = pickCard(cards);
@@ -233,7 +256,7 @@ export function nextMC(): void {
   const options = shuffle([correct, ...sample(cards, 3, correct)]);
   box.innerHTML = '';
   fb.textContent = hasDue ? '' : PRACTICE_NOTE;
-  btnNext.hidden = true;
+  done.hidden = true;
   box.hidden = false;
 
   let locked = false;
@@ -254,9 +277,9 @@ export function nextMC(): void {
       schedule(correct, ok ? 'Good' : 'Again');
       answer(correct, ok);
       if (ok) bumpStreak();
-      buildQueue();
+      advanceQueue(cardKeyOf(correct));
       persistSoon();
-      btnNext.hidden = false;
+      done.hidden = false;
     };
     box.appendChild(b);
   }
@@ -264,8 +287,13 @@ export function nextMC(): void {
 }
 
 // ===== Typing =====
-type TypingMode = 'eng' | 'mandarin' | 'pron';
+type TypingMode = AnswerMode;
 let typingMode: TypingMode = 'eng';
+let typingCard: Card | null = null; // the word being asked, until it's answered
+
+/** What the learner has to type for `card`, in the language chosen right now. */
+const expectedFor = (card: Card): string =>
+  (typingMode === 'eng' ? card.english : typingMode === 'mandarin' ? card.mandarin : card.pronunciation) || '';
 
 const placeholderFor = (mode: TypingMode) =>
   mode === 'eng' ? 'Type the English meaning'
@@ -289,47 +317,70 @@ export function syncTypingModeOptions(): void {
 }
 
 export function nextTyping(): void {
+  if (!renderWordsStatus()) return;
   const qEl = $('typing-question'), inp = $<HTMLInputElement>('typing-input');
-  const fb = $('typing-feedback'), nxt = $('typing-next');
-  if (!qEl || !inp || !fb || !nxt) return;
+  const fb = $('typing-feedback'), done = $('typing-done'), nxt = $('typing-next'), wasRight = $('typing-right');
+  if (!qEl || !inp || !fb || !done || !nxt || !wasRight) return;
   const cards = currentSetCards();
   if (!cards.length) {
     qEl.textContent = 'This set has no words yet.';
-    inp.value = ''; fb.textContent = ''; nxt.hidden = true;
+    inp.value = ''; fb.textContent = ''; done.hidden = true;
     return;
   }
   let { card, hasDue } = pickCard(cards);
-  // "Mandarin" mode on a card without Mandarin (only in All / mixed sets): pick another.
-  for (let guard = 0; typingMode === 'mandarin' && !card.mandarin && guard < 50; guard++) {
+  // A word with nothing to type in this language (no Mandarin, in All sets): pick another.
+  for (let guard = 0; !expectedFor(card) && guard < 50; guard++) {
     card = cards[Math.floor(Math.random() * cards.length)];
   }
+  typingCard = card;
 
   qEl.innerHTML = frontHTML(card);
   prefetchTTS([card.pronunciation]);
   fb.textContent = hasDue ? '' : PRACTICE_NOTE;
-  nxt.hidden = true;
+  done.hidden = true;
+  wasRight.hidden = true;
   inp.disabled = false;
   inp.value = '';
   setTimeout(() => inp.focus(), 0);
 
-  const expected = typingMode === 'eng' ? card.english : typingMode === 'mandarin' ? card.mandarin : card.pronunciation;
   inp.onkeydown = e => {
     if (e.isComposing || e.key !== 'Enter') return;
     e.preventDefault();
-    const ok = inp.value.trim().toLowerCase() === String(expected || '').toLowerCase();
+    const typed = inp.value.trim();
+    const mark = markAnswer(typed, expectedFor(card), typingMode);
+    const ok = mark === 'right';
+    const before = progressFieldsOf(card);
+    typingCard = null;
     answer(card, ok);
-    qEl.innerHTML = resultTag(ok) + backHTML(card);
+    qEl.innerHTML = resultTag(ok, mark === 'close' ? 'Almost!' : undefined) + backHTML(card);
     qEl.classList.remove('card-revealed'); void qEl.offsetWidth; qEl.classList.add('card-revealed');
     revealAudio(card);
-    const typed = inp.value.trim();
-    fb.textContent = ok || !typed ? '' : `You typed “${typed}”.`;
+    fb.textContent = ok || !typed ? ''
+      : mark === 'close' && typingMode === 'pron' ? `You typed “${typed}”. The letters are right; check the tone numbers: ${card.pronunciation}.`
+        : `You typed “${typed}”.`;
     inp.disabled = true;
-    nxt.hidden = false;
+    done.hidden = false;
+    wasRight.hidden = ok || !typed;
     nxt.focus({ preventScroll: true });
     schedule(card, ok ? 'Good' : 'Again');
     if (ok) bumpStreak();
-    buildQueue();
+    advanceQueue(cardKeyOf(card));
     persistSoon();
+
+    // The lists can't hold every fair translation, so the learner has the last word.
+    wasRight.onclick = () => {
+      wasRight.hidden = true;
+      Object.assign(card, before);
+      updateCardStats(card, true);
+      schedule(card, 'Good');
+      correctLastAnswer();
+      bumpStreak();
+      advanceQueue(cardKeyOf(card));
+      persistSoon();
+      const tag = qEl.querySelector('.result');
+      if (tag) tag.outerHTML = resultTag(true, 'Marked as right');
+      nxt.focus({ preventScroll: true });
+    };
   };
   nxt.onclick = () => { inp.disabled = false; nextTyping(); };
 }
@@ -337,7 +388,11 @@ export function nextTyping(): void {
 function initTyping(): void {
   const sel = $<HTMLSelectElement>('typing-mode');
   if (!sel) return;
-  sel.onchange = () => applyTypingMode(sel.value as TypingMode);
+  sel.onchange = () => {
+    applyTypingMode(sel.value as TypingMode);
+    // The question on screen is now marked in the new language, if it has an answer in it.
+    if (typingCard && !expectedFor(typingCard)) nextTyping();
+  };
   const saved = localStorage.getItem('typingMode') as TypingMode | null;
   if (saved) { typingMode = saved; sel.value = saved; }
 }

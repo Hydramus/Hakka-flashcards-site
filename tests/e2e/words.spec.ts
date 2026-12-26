@@ -17,6 +17,11 @@ test('dictionary searches every set and hides the set bar', async ({ page }) => 
   await expect(page.locator('#vocab-list .word').first()).toContainText('月光');
   await page.fill('#vocab-search', 'zzzzqqq');
   await expect(page.locator('#vocab-list')).toContainText('No words match');
+  // The spelling as shown, without tones, or run together all find 日頭.
+  for (const q of ['ngǐt tēu', 'ngit teu', 'ngit5teu2', 'ngit5 teu2']) {
+    await page.fill('#vocab-search', q);
+    await expect(page.locator('#vocab-list .word').first(), q).toContainText('日頭');
+  }
 });
 
 test('dictionary loads more rows as you scroll', async ({ page }) => {
@@ -41,5 +46,16 @@ test('my progress: filters and helpful empty messages', async ({ page }) => {
   await page.click('#btn-again');
   await page.click('#tab-review');
   await expect(page.locator('#rev-mistake-count')).toHaveText('1');
+  await expect(page.locator('#rev-list .word')).toHaveCount(1);
+});
+
+test('a forgotten word is due for review once its 10 minutes are up', async ({ page }) => {
+  await page.clock.install();
+  await openApp(page);
+  await reveal(page);
+  await page.click('#btn-again');
+  await page.clock.fastForward('11:00');
+  await page.click('#tab-review');
+  await expect(page.locator('#rev-due-count')).toHaveText('1');
   await expect(page.locator('#rev-list .word')).toHaveCount(1);
 });

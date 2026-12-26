@@ -4,7 +4,7 @@ import { ALL_SET_ID } from './data';
 import { parseBackup, persistNow } from './storage';
 import { downloadBackup } from './backup';
 import { mergeActivity } from './activity';
-import { activeSetMeta, app, buildQueue, setActiveSetId, summarizeStats } from './state';
+import { activeSetMeta, app, buildQueue, renderWordsStatus, setActiveSetId, summarizeStats } from './state';
 import { nextMC, nextTyping, showFlash, syncTypingModeOptions } from './study';
 import { renderReview, showStatsPanel } from './lists';
 import { closeTip, initTips } from './tips';
@@ -79,6 +79,21 @@ function pickerList(): SetMeta[] {
   return [...app.sets, { id: ALL_SET_ID, displayName: 'All sets', file: '', schema: 'mixed' }];
 }
 
+/** "181 words", or … while that list is still loading. */
+function wordCount(meta: SetMeta): string {
+  const n = meta.id !== ALL_SET_ID ? app.pool.setsIndex.get(meta.file)?.size : app.loading ? undefined : app.pool.cards.size;
+  return n !== undefined ? `${n.toLocaleString()} words` : app.loading ? '… words' : 'Couldn\'t load';
+}
+
+/** More word lists have arrived: fill in what was waiting for them. */
+export function wordsArrived(): void {
+  for (const meta of pickerList()) {
+    document.querySelectorAll(`[data-count="${meta.id}"]`).forEach(el => { el.textContent = wordCount(meta); });
+  }
+  const panel = activePanelId();
+  if (panel === 'panel-stats' || panel === 'panel-review') rerenderPanel(panel);
+}
+
 function buildPickerGrid(target: HTMLElement | null, onPick: (id: string) => void, recommended?: string): void {
   if (!target) return;
   target.innerHTML = '';
@@ -91,13 +106,12 @@ function buildPickerGrid(target: HTMLElement | null, onPick: (id: string) => voi
     const isRecommended = recommended === meta.id;
     if (isActive && !recommended) b.classList.add('active');
     if (isRecommended) b.classList.add('recommended');
-    const count = meta.id === ALL_SET_ID ? app.pool.cards.size : app.pool.setsIndex.get(meta.file)?.size || 0;
     b.innerHTML = `
       ${isRecommended ? '<span class="set-card-flag">Start here</span>' : isActive && !recommended ? '<span class="set-card-flag">Studying</span>' : ''}
       <span class="set-card-title">${escapeHTML(info?.title || meta.displayName)}</span>
       ${info?.zh ? `<span class="set-card-zh" lang="zh-Hant">${info.zh}</span>` : ''}
       ${info?.blurb ? `<span class="set-card-desc">${info.blurb}</span>` : ''}
-      <span class="set-card-meta"><span>${count.toLocaleString()} words</span>${info ? `<span>${info.level}</span>` : ''}</span>`;
+      <span class="set-card-meta"><span data-count="${escapeHTML(meta.id)}">${wordCount(meta)}</span>${info ? `<span>${info.level}</span>` : ''}</span>`;
     b.onclick = () => onPick(meta.id);
     target.appendChild(b);
   }
@@ -117,13 +131,13 @@ export function showWelcome(): void {
   openModal(modal);
 }
 
-function activePanelId(): string | undefined {
+export function activePanelId(): string | undefined {
   return document.querySelector('.tabpanel[aria-hidden="false"]')?.id;
 }
 
 export function switchSet(id: string): void {
   // Hard cut: clear in-flight UI, no rating recorded.
-  ['btn-show', 'rate-row', 'flash-next', 'mc-next', 'typing-next']
+  ['btn-show', 'rate-row', 'flash-next', 'mc-done', 'typing-done']
     .forEach(x => { const el = $(x); if (el) el.hidden = true; });
   const front = $('flash-front');
   if (front) front.textContent = '';
@@ -147,7 +161,8 @@ const TAB_INTRO: Record<string, string> = {
   review: 'How your week went, and which words are due, learned or missed.',
 };
 
-function rerenderPanel(panelId: string | undefined): void {
+export function rerenderPanel(panelId: string | undefined): void {
+  renderWordsStatus();
   if (panelId === 'panel-flash') showFlash();
   else if (panelId === 'panel-mc') nextMC();
   else if (panelId === 'panel-typing') nextTyping();
@@ -167,7 +182,7 @@ function initTabs(): void {
       tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
       tab.setAttribute('aria-selected', 'true');
       setText('tab-intro', TAB_INTRO[name] || '');
-      const choice = $('prompt-choice');
+      const choice = $('prompt-wrap');
       if (choice) choice.hidden = !(name === 'flash' || name === 'mc');
       const stats = name === 'stats';
       const row = $('set-picker-row'), note = $('set-picker-note');

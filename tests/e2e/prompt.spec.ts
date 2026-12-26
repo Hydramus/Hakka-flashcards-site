@@ -1,8 +1,13 @@
 // Read / Both / Listen: how Flashcards and Quiz ask about a word.
-import { test, expect, openApp } from '../fixtures';
+import { test, expect, openApp, openPrompt } from '../fixtures';
 import type { Page } from '@playwright/test';
 
-const choice = (page: Page, name: RegExp | string) => page.getByRole('radio', { name, exact: typeof name === 'string' });
+// includeHidden: on phones the options are in the closed menu, but still hold the choice.
+const choice = (page: Page, name: RegExp | string) => page.getByRole('radio', { name, exact: typeof name === 'string', includeHidden: true });
+async function pick(page: Page, name: RegExp | string): Promise<void> {
+  await openPrompt(page);
+  await choice(page, name).check();
+}
 const front = (page: Page) => page.locator('#flash-front');
 
 test('Read is the default: writing only, no sound until you check', async ({ page }) => {
@@ -14,7 +19,7 @@ test('Read is the default: writing only, no sound until you check', async ({ pag
 
 test('Both shows the writing and plays the word', async ({ page }) => {
   await openApp(page);
-  await choice(page, /^Both/).check();
+  await pick(page, /^Both/);
   await expect(front(page).locator('.hanzi')).toBeVisible();
   const play = front(page).locator('.play-front');
   await expect(play).toBeVisible();
@@ -23,7 +28,7 @@ test('Both shows the writing and plays the word', async ({ page }) => {
 
 test('Listen hides the writing until you check, and the choice is remembered', async ({ page }) => {
   await openApp(page);
-  await choice(page, 'Listen').check();
+  await pick(page, 'Listen');
   await expect(front(page).locator('.hanzi')).toHaveCount(0);
   await expect(front(page).getByRole('button', { name: 'Play the word' })).toBeVisible();
   await expect(front(page)).toContainText('Listen, then check the answer.');
@@ -40,9 +45,29 @@ test('Listen hides the writing until you check, and the choice is remembered', a
   await expect(front(page).getByRole('button', { name: 'Play the word' })).toBeVisible();
 });
 
+test('phone: the options open from the card, close after a choice, an outside tap or Esc', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'always open on desktop');
+  await openApp(page);
+  const toggle = page.locator('#prompt-toggle'), menu = page.locator('#prompt-choice');
+  await expect(toggle).toHaveText(/Read/);
+  await expect(menu).toBeHidden();
+  await toggle.click();
+  await expect(menu).toBeVisible();
+  await choice(page, 'Listen').check();
+  await expect(menu).toBeHidden();
+  await expect(toggle).toHaveText(/Listen/);
+  await toggle.click();
+  await page.click('h1');
+  await expect(menu).toBeHidden();
+  await toggle.click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
 test('the same choice applies to Quiz', async ({ page }) => {
   await openApp(page);
-  await choice(page, 'Listen').check();
+  await pick(page, 'Listen');
   await page.click('#tab-mc');
   await expect(choice(page, 'Listen')).toBeChecked();
   const q = page.locator('#mc-question');
@@ -54,16 +79,16 @@ test('the same choice applies to Quiz', async ({ page }) => {
 
   // Switching back to Read before answering redraws the same question as writing.
   await page.click('#mc-next');
-  await choice(page, 'Read').check();
+  await pick(page, 'Read');
   await expect(q.locator('.hanzi')).toBeVisible();
   await expect(page.locator('#mc-options .btn')).toHaveCount(4);
 });
 
-test('only shown on Flashcards and Quiz', async ({ page }) => {
+test('only shown on Flashcards and Quiz', async ({ page, isMobile }) => {
   await openApp(page);
   for (const [tab, visible] of [['#tab-mc', true], ['#tab-typing', false], ['#tab-stats', false], ['#tab-review', false], ['#tab-flash', true]] as const) {
     await page.click(tab);
-    await expect(page.locator('#prompt-choice'), tab).toBeVisible({ visible });
+    await expect(page.locator(isMobile ? '#prompt-toggle' : '#prompt-choice'), tab).toBeVisible({ visible });
   }
 });
 
@@ -71,7 +96,7 @@ test('a word with no recording shows its writing in Listen mode', async ({ page 
   // Pretend no clips exist.
   await page.route('**/audio/index.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"version":1,"clips":[]}' }));
   await openApp(page);
-  await choice(page, 'Listen').check();
+  await pick(page, 'Listen');
   await expect(front(page)).toContainText('No recording for this word yet');
   await expect(front(page).locator('.hanzi')).toBeVisible();
 });

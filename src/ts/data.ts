@@ -1,6 +1,7 @@
 // Loading sets: manifest + CSVs, and building the deduplicated card pool.
 import type { Card, CardPool, LoadedSet, Row, SetMeta } from './types';
 import { cardKeyOf, type LoadedProgress } from './storage';
+import { forgetSearchText } from './search';
 
 export const ALL_SET_ID = 'all';
 
@@ -77,30 +78,43 @@ function rowMapper(header: string[]): (r: string[]) => Row {
   });
 }
 
-async function loadCsvForSet(meta: SetMeta): Promise<Row[]> {
+/** A set's rows, or null if the list couldn't be fetched. */
+async function loadCsvForSet(meta: SetMeta): Promise<Row[] | null> {
   try {
     const res = await fetch(csvUrl(meta.file));
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const rows = parseCSV(stripBom(await res.text()));
     if (!rows.length) return [];
     const toRow = rowMapper(rows[0].map(h => (h || '').trim()));
     return rows.slice(1).map(toRow).filter(x => x.hakka_chars && x.pronunciation);
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function loadAllSets(sets: SetMeta[]): Promise<LoadedSet[]> {
-  return Promise.all(sets.map(async meta => ({ meta, rows: await loadCsvForSet(meta) })));
+/** Load some sets; ones that fail are left out. */
+export async function loadSets(sets: SetMeta[]): Promise<LoadedSet[]> {
+  const loaded = await Promise.all(sets.map(async meta => ({ meta, rows: await loadCsvForSet(meta) })));
+  return loaded.filter((s): s is LoadedSet => s.rows !== null);
 }
 
 let uidCounter = 0;
 const uid = () => (++uidCounter).toString(36) + Date.now().toString(36);
 
-export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): CardPool {
+/**
+ * Build the pool from the lists loaded so far. The chosen set is shown before the
+ * others have arrived, so this runs again when they do, with the pool in use as
+ * `prev`: its card objects are kept (a card on screen, answers just given), and so
+ * is every bit of progress that has no card yet.
+ *
+ * `complete`: every list has been tried, so saved words in none of them are shown
+ * from their own saved text.
+ */
+export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress, prev: CardPool | null = null, complete = true): CardPool {
   const cards = new Map<string, Card>();
   const setsIndex = new Map<string, Set<string>>();
-  const unplaced: CardPool['unplaced'] = new Map();
+  const waiting = prev ? prev.unplaced : saved.progress;
+  const texts: CardPool['unplacedText'] = prev ? prev.unplacedText : saved.extra;
 
   for (const { meta, rows } of loadedSets) {
     const keysForSet = new Set<string>();
@@ -109,7 +123,13 @@ export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): C
       const key = cardKeyOf(row);
       let card = cards.get(key);
       if (!card) {
-        card = { id: uid(), ...row, sources: [], ...(saved.progress.get(key) || {}) };
+        const old = prev?.cards.get(key);
+        if (old) {
+          card = Object.assign(old, row, { sources: [], _html: undefined });
+          forgetSearchText(card);
+        } else {
+          card = { id: uid(), ...row, sources: [], ...(waiting.get(key) || {}) };
+        }
         cards.set(key, card);
       } else {
         if (!card.mandarin && row.mandarin) card.mandarin = row.mandarin;
@@ -120,13 +140,20 @@ export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): C
       keysForSet.add(key);
     }
   }
+  // Words shown from saved text (e.g. a backup restored a moment ago).
+  if (prev) for (const [key, card] of prev.cards) if (!cards.has(key)) cards.set(key, card);
 
-  // Cards with progress that are not in any CSV (orphans) still show, using saved text.
-  // Without text (e.g. their CSV failed to load) they can't show, but must be kept.
-  for (const [key, p] of saved.progress) {
+  // Progress that still has no card: show it from its saved text, or keep it aside.
+  const unplaced: CardPool['unplaced'] = new Map();
+  const unplacedText: CardPool['unplacedText'] = new Map();
+  for (const [key, p] of waiting) {
     if (cards.has(key)) continue;
-    const t = saved.extra.get(key);
-    if (!t || !t.hakka_chars || !t.pronunciation) { unplaced.set(key, p); continue; }
+    const t = texts.get(key);
+    if (!complete || !t?.hakka_chars || !t.pronunciation) {
+      unplaced.set(key, p);
+      if (t) unplacedText.set(key, t);
+      continue;
+    }
     cards.set(key, {
       id: uid(),
       hakka_chars: t.hakka_chars,
@@ -139,5 +166,5 @@ export function buildCardPool(loadedSets: LoadedSet[], saved: LoadedProgress): C
     });
   }
 
-  return { cards, setsIndex, unplaced };
+  return { cards, setsIndex, unplaced, unplacedText };
 }

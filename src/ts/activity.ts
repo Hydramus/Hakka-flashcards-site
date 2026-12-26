@@ -50,6 +50,15 @@ export function recordAnswer(ok: boolean, isNew: boolean): void {
   save();
 }
 
+/** The learner says today's last "wrong" answer was right after all. */
+export function correctLastAnswer(): void {
+  const d = log[dayKey()];
+  if (!d || !d[2]) return;
+  d[1] += 1;
+  d[2] -= 1;
+  save();
+}
+
 export function getActivity(): ActivityLog { return log; }
 
 /** Merge a log from a backup: per day, keep the larger of each count. */

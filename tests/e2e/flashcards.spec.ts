@@ -55,6 +55,15 @@ test('a Forgot word comes back after 10 minutes in the same session', async ({ p
   await expect(page.locator('#flash-front .hanzi')).toHaveText(forgotten!);
 });
 
+test('the queue keeps its order, so audio fetched ahead is used', async ({ page }) => {
+  const clips = new Set<string>();
+  page.on('request', r => { if (/\/audio\/\w+\.mp3|pythonanywhere/.test(r.url())) clips.add(r.url()); });
+  await openApp(page);
+  for (let i = 0; i < 10; i++) { await reveal(page); await page.click('#btn-good'); }
+  await page.waitForTimeout(300);
+  expect(clips.size).toBeLessThanOrEqual(14); // the 10 rated and the next 4
+});
+
 test.describe('keyboard', () => {
   test.skip(({ isMobile }) => isMobile, 'keyboard shortcuts are for desktop');
 

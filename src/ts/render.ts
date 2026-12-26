@@ -2,6 +2,7 @@
 import { escapeHTML } from './dom';
 import { reportsEnabled } from './reportconfig';
 import { cardKeyOf } from './storage';
+import { tonesForGlyphs } from './tones';
 import type { Card } from './types';
 
 // ===== Vocab images =====
@@ -46,13 +47,10 @@ export function colorizeCharacters(chars: string, pron: string): string {
   const key = chars + '|' + pron;
   const hit = colorCache.get(key);
   if (hit !== undefined) return hit;
-  const tones = pron.match(/[1-6]/g) || [];
   // Array.from splits by code point, so CJK Extension B characters (e.g. 𠊎) stay whole.
   const glyphs = Array.from(chars);
-  let out = '';
-  for (let i = 0; i < glyphs.length; i++) {
-    out += toneSpan(escapeHTML(glyphs[i]), (tones.length ? tones[i % tones.length] : '') || '2');
-  }
+  const tones = tonesForGlyphs(glyphs, pron);
+  const out = glyphs.map((g, i) => (tones[i] ? toneSpan(escapeHTML(g), tones[i]) : escapeHTML(g))).join('');
   colorCache.set(key, out);
   return out;
 }

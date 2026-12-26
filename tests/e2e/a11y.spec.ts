@@ -1,5 +1,5 @@
 // Automated accessibility checks (axe, WCAG 2.1 A/AA) on every screen, light and dark.
-import { test, openApp, reveal, expectAccessible } from '../fixtures';
+import { test, openApp, openPrompt, reveal, expectAccessible } from '../fixtures';
 import type { Page } from '@playwright/test';
 
 const SCREENS: Array<[string, (page: Page) => Promise<void>]> = [
@@ -13,8 +13,10 @@ const SCREENS: Array<[string, (page: Page) => Promise<void>]> = [
   ['settings', async page => { await page.click('#settings-btn'); }],
   ['set picker', async page => { await page.click('#set-picker-btn'); }],
   ['tone tip', async page => { await page.click('#flash-front .info'); }],
-  ['listen mode', async page => { await page.getByRole('radio', { name: 'Listen', exact: true }).check(); }],
-  ['quiz, both', async page => { await page.getByRole('radio', { name: /^Both/ }).check(); await page.click('#tab-mc'); }],
+  ['listen mode', async page => { await openPrompt(page); await page.getByRole('radio', { name: 'Listen', exact: true }).check(); }],
+  ['prompt menu', async page => { await openPrompt(page); }],
+  ['typing, missed', async page => { await page.click('#tab-typing'); await page.fill('#typing-input', 'x'); await page.press('#typing-input', 'Enter'); }],
+  ['quiz, both', async page => { await openPrompt(page); await page.getByRole('radio', { name: /^Both/ }).check(); await page.click('#tab-mc'); }],
   ['report dialog', async page => { await reveal(page); await page.click('.report-btn'); await page.getByLabel('The audio sounds wrong').check(); }],
 ];
 

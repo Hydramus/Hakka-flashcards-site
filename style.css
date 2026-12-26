@@ -99,6 +99,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 p { margin: 0; }
 a { color: var(--indigo); }
 button, input, select { font: inherit; color: inherit; }
+html { scroll-padding-bottom: 110px; } /* room for the buttons that stick there */
 button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 svg { display: block; }
 
@@ -259,6 +260,7 @@ main { margin-top: 14px; }
   box-shadow: var(--shadow-card);
   padding: 34px 20px 24px;
   overflow: hidden;
+  overflow: clip; /* clips the ribbon without stopping the buttons below from sticking */
   text-align: center;
 }
 /* The tone ribbon: the hat's fringe, along the top of every study card */
@@ -324,13 +326,22 @@ main { margin-top: 14px; }
 .result.incorrect { background: var(--coral-soft); color: var(--coral-ink); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 
-.study-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 22px; }
-.study-actions:empty { display: none; }
+/* The next step is always on screen: on a long card these stick to the bottom of the
+   window. (display: contents, so they stick within the whole card.) */
+.study-actions { display: contents; }
+.study-actions > .btn { display: flex; width: fit-content; margin: 12px auto 0; }
+.study-actions > .btn.primary { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1; margin-top: 22px; }
+.action-bar {
+  position: sticky; bottom: 0; z-index: 1;
+  margin: 12px -20px 0; padding: 10px 20px max(10px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  box-shadow: 0 -10px 10px -4px var(--surface); /* text scrolling under it fades out */
+}
+.next-bar { display: flex; justify-content: center; gap: 10px; }
 .study-note { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .study-note:empty { display: none; }
 .queue-info { margin: 12px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 
-.rate-block { width: 100%; }
 .rate-prompt { color: var(--ink-soft); font-size: 15px; margin-bottom: 10px; }
 .rate-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 
@@ -554,6 +565,16 @@ input:focus, select:focus { outline: none; border-color: var(--indigo); box-shad
   .week-stats > div { padding: 8px 10px; }
 }
 
+/* =========================  LOADING / FAILED WORDS  ========================= */
+.words-status { display: none; padding: 40px 24px; text-align: center; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+.words-status p { margin: 8px auto 18px; max-width: 26rem; color: var(--ink-soft); }
+.words-loading { min-height: 292px; color: var(--muted); place-content: center; }
+.page[data-words="loading"] .words-loading { display: grid; }
+.page[data-words="failed"] .words-failed { display: block; }
+.page:is([data-words="loading"], [data-words="failed"]) :is(.study-card, .queue-info, #flash-empty, .prompt-wrap) { display: none; }
+.page[data-words="partial"]:has(#panel-stats[aria-hidden="false"]) .words-partial { display: block; margin-bottom: 14px; padding: 18px; }
+.words-partial p { margin: 0 auto 10px; }
+
 /* =========================  EMPTY STATE  ========================= */
 .empty-state {
   margin-top: 14px; padding: 40px 24px; text-align: center;
@@ -694,26 +715,38 @@ input:focus, select:focus { outline: none; border-color: var(--indigo); box-shad
   .score-label { display: none; }
   .score-chip { padding: 0 10px 0 7px; gap: 4px; }
 
-  .set-bar { padding: 10px 14px; gap: 8px; }
-  .set-bar-label { font-size: 12px; }
-  .set-picker-btn { font-size: 18px; }
-  .set-stats-row { width: 100%; gap: 8px; padding-top: 8px; border-top: 1.5px solid var(--line); }
-  .set-stats { flex: 1; justify-content: space-between; gap: 8px; }
+  /* One line: the set (tap to change) and how many words are left to study. */
+  .set-bar { padding: 2px 14px; gap: 10px; flex-wrap: nowrap; }
+  .set-bar-label, .set-stats-row .info, .set-stats > div:not(:nth-child(2)) { display: none; }
+  .set-bar-main { flex: 1; }
+  .set-picker-btn { min-height: 44px; align-items: center; flex-wrap: nowrap; gap: 6px; font-size: 17px; }
+  #set-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-picker-change { width: 9px; height: 9px; flex: none; margin: -4px 6px 0 4px; padding: 0; overflow: hidden; text-indent: 20px; white-space: nowrap; border: solid currentColor; border-width: 0 2.5px 2.5px 0; border-radius: 0; background: none; transform: rotate(45deg); }
+  .set-stats-row { flex: none; }
   .set-stats > div { flex-direction: row-reverse; align-items: baseline; gap: 5px; }
-  .set-stats dd { font-size: 17px; }
-  .set-stats dt { font-size: 13px; }
+  .set-stats dd { font-size: 16px; }
+  .set-stats dt { font-size: 13px; white-space: nowrap; }
 
   .modes { flex-direction: column; gap: 6px; margin-top: 12px; }
   .mode-group { flex-direction: row; align-items: center; gap: 8px; }
   .mode-group-label { flex: none; width: 62px; padding-left: 2px; font-size: 13px; }
   .mode-tabs { flex: 1; padding: 3px; }
   .mode-tabs [role="tab"] { min-height: 38px; padding: 0 6px; font-size: 15px; }
-  .tab-intro { margin: 10px 4px 0; font-size: 14px; }
+  /* Still read out when the tab changes; the tabs themselves say enough to see. */
+  .tab-intro { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   main { margin-top: 10px; }
 
   .study-card { padding: 26px 14px 18px; border-radius: 24px; }
   .face { min-height: 130px; }
-  .study-actions { margin-top: 16px; gap: 6px; }
+  :is(#panel-flash, #panel-mc) .study-card { padding-top: 48px; }
+  .study-actions > .btn { margin-top: 6px; }
+  .study-actions > .btn.primary { margin-top: 16px; }
+  .action-bar { margin: 6px -14px 0; padding: 8px 14px max(8px, env(safe-area-inset-bottom)); }
+  .rate-prompt { display: none; }
+  .next-bar .btn { flex: 0 1 200px; min-height: 48px; padding: 10px; }
+  /* Make room for the answer above the bar. */
+  .meaning { margin-top: 12px; padding-top: 12px; }
+  #panel-typing:has(#typing-done:not([hidden])) .answer-mode { display: none; }
   .options { grid-template-columns: 1fr; }
   .rate-row { gap: 6px; }
   .btn.rate { min-height: 60px; }
@@ -764,6 +797,13 @@ input:focus, select:focus { outline: none; border-color: var(--indigo); box-shad
 #report-status { margin-top: 10px; }
 
 /* Read / Both / Listen (src/ts/study.ts) */
+.prompt-toggle {
+  display: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 12px;
+  border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink-soft);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.prompt-toggle::after { content: ''; position: absolute; inset: -6px; }
+.prompt-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .prompt-choice { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 0; border: 0; min-width: 0; }
 .segmented { flex: 1; max-width: 420px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border-radius: 999px; background: var(--surface-2); }
@@ -786,9 +826,21 @@ input:focus, select:focus { outline: none; border-color: var(--indigo); box-shad
 .listen-hint { color: var(--ink-soft); text-align: center; }
 .no-recording { margin-bottom: 10px; color: var(--muted); font-size: 14px; text-align: center; }
 
-/* Narrow phones: wrap the title rather than run it under the score button; keep the counts on one line. */
+@media (max-width: 600px) {
+  /* Read / Both / Listen folds into a button in the card's top corner. */
+  .prompt-wrap { position: relative; z-index: 3; }
+  .prompt-toggle { display: inline-flex; position: absolute; top: 18px; right: 8px; }
+  .prompt-choice { display: none; }
+  .prompt-wrap.open .prompt-choice {
+    display: flex; position: absolute; top: 62px; left: 8px; right: 8px; margin: 0; padding: 8px 12px 8px 8px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+  }
+  .segmented label > span { padding: 12px 8px; }
+}
+
+/* Narrow phones: wrap the title rather than run it under the score button. */
 @media (max-width: 380px) {
   h1 { font-size: 19px; line-height: 1.1; white-space: normal; text-wrap: balance; }
-  .set-stats dt { font-size: 12px; white-space: nowrap; }
-  .set-stats dd { font-size: 16px; }
+  .set-picker-btn { font-size: 16px; }
+  .set-stats dt { font-size: 12px; }
 }

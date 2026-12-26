@@ -7,9 +7,11 @@ import { setTitle } from './setinfo';
 import type { Card, CardPool, SetMeta } from './types';
 
 export const app = {
-  pool: { cards: new Map(), setsIndex: new Map(), unplaced: new Map() } as CardPool,
+  pool: { cards: new Map(), setsIndex: new Map(), unplaced: new Map(), unplacedText: new Map() } as CardPool,
   sets: [] as SetMeta[],
   activeSetId: null as string | null,
+  /** Some word lists are still on their way. */
+  loading: true,
   queue: [] as string[],
   index: null as number | null,
 };
@@ -24,6 +26,15 @@ export function setActiveSetId(id: string): void {
 export function activeSetMeta(): SetMeta | null {
   if (!app.activeSetId || app.activeSetId === ALL_SET_ID) return null;
   return app.sets.find(s => s.id === app.activeSetId) || null;
+}
+/** Show the cards, or that their words are loading / couldn't be loaded (style.css, [data-words]). */
+export function renderWordsStatus(): boolean {
+  const failed = !app.loading && app.sets.some(s => !app.pool.setsIndex.has(s.file));
+  const meta = activeSetMeta();
+  const ready = meta ? app.pool.setsIndex.has(meta.file) : !app.loading && app.pool.setsIndex.size > 0;
+  const status = ready ? (failed ? 'partial' : 'ready') : app.loading ? 'loading' : 'failed';
+  document.querySelector<HTMLElement>('.page')!.dataset.words = status;
+  return ready;
 }
 export function activeSetSchema(): string {
   const meta = activeSetMeta();
@@ -95,6 +106,37 @@ export function buildQueue(): void {
   if (info) info.textContent = `${app.queue.length} due`;
   onEmptyChange(app.queue.length === 0);
   summarizeStats();
+}
+
+/**
+ * Move on from a word just answered. The rest of the queue keeps its order, so the
+ * audio already fetched for the next words gets used; words that have come due
+ * since then join ahead of the new ones.
+ */
+export function advanceQueue(answeredKey: string): void {
+  const t = now();
+  const queue = app.queue.filter(k => k !== answeredKey);
+  const queued = new Set(queue);
+  const due = currentSetEntries()
+    .filter(([k, c]) => c.due && c.due <= t && !queued.has(k))
+    .sort((a, b) => (a[1].due || 0) - (b[1].due || 0))
+    .map(([k]) => k);
+  if (due.length) {
+    const firstNew = queue.findIndex(k => !app.pool.cards.get(k)?.due);
+    queue.splice(firstNew < 0 ? queue.length : firstNew, 0, ...due);
+  }
+  if (!queue.length) { buildQueue(); return; }
+  app.queue = queue;
+  app.index = 0;
+  onEmptyChange(false);
+  summarizeStats();
+}
+
+/** Put the current word at the back of the queue, unrated. */
+export function skipCurrent(): void {
+  if (app.index == null) return;
+  app.queue.push(...app.queue.splice(app.index, 1));
+  app.index = 0;
 }
 
 /** Warm audio for the current card and the next few. */

@@ -11,6 +11,7 @@
 import { $, escapeHTML } from './dom';
 import { colorizeCharacters, convertToneNumbersToDiacritics, playButtonHTML } from './render';
 import { playTTS } from './audio';
+import { searchCards, warmSearch } from './search';
 import { now, timeUntil } from './srs';
 import { app, currentSetCards, setDisplayName, summarizeStats } from './state';
 import { renderWeek } from './progress';
@@ -79,26 +80,15 @@ function vocabRow(c: Card): string {
   return memo.vocab ||= `<div class="word">${headHTML(c)}<div class="word-meta">${badgesHTML(c)}</div></div>`;
 }
 
-// Lower-cased search text per card, built once.
-const searchText = new WeakMap<Card, string>();
-function haystack(c: Card): string {
-  let s = searchText.get(c);
-  if (s === undefined) {
-    s = `${c.mandarin} ${c.chinese_def} ${c.hakka_chars} ${c.pronunciation} ${c.english}`.toLowerCase();
-    searchText.set(c, s);
-  }
-  return s;
-}
-
 export function renderVocab(): void {
   const box = $('vocab-list');
   if (!box) return;
   const all = Array.from(app.pool.cards.values());
-  if (!all.length) { box.innerHTML = '<div class="list-empty">Loading words…</div>'; return; }
+  if (!all.length) { box.innerHTML = app.loading ? '<div class="list-empty">Loading words…</div>' : ''; return; }
   const q = ($<HTMLInputElement>('vocab-search')?.value || '').trim().toLowerCase();
-  const list = q ? all.filter(c => haystack(c).includes(q)) : all;
+  const list = searchCards(all, q);
   if (!list.length) {
-    box.innerHTML = `<div class="list-empty">No words match “${escapeHTML(q)}”. Try English, the characters, or the pronunciation without tone numbers.</div>`;
+    box.innerHTML = `<div class="list-empty">No words match “${escapeHTML(q)}”. Try English, the characters, or the Hakka spelling, like “ngit teu”.</div>`;
     return;
   }
   renderPaged(box, { items: list, row: vocabRow });
@@ -129,10 +119,8 @@ export function renderReview(): void {
   const t = now();
   const due: Card[] = [], learned: Card[] = [], mistakes: Card[] = [];
   for (const c of currentSetCards()) {
-    if ((c.reps || 0) > 0) {
-      learned.push(c);
-      if ((c.due || 0) <= t) due.push(c);
-    }
+    if ((c.reps || 0) > 0) learned.push(c);
+    if (c.due && c.due <= t) due.push(c); // forgotten words too: they have no reps, and need it most
     if ((c.incorrectCount || 0) > 0) mistakes.push(c);
   }
   $('rev-due-count')!.textContent = due.length.toLocaleString();
@@ -156,6 +144,9 @@ export function initLists(): void {
   };
   $('vocab-list')?.addEventListener('click', onPlayClick);
   $('rev-list')?.addEventListener('click', onPlayClick);
+
+  // Tapping the box comes well before the first letter: get ready in between.
+  $('vocab-search')?.addEventListener('focus', () => { setTimeout(() => warmSearch(app.pool.cards.values()), 50); });
 
   let searchTimer: number | undefined;
   $('vocab-search')?.addEventListener('input', () => {
