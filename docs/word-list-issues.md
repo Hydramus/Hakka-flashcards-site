@@ -10,10 +10,7 @@ Already fixed:
 - **Stray `$` (6 entries).** Removed from the word lists.
 - **Typos (2 entries).** 鵝卵石 is `ngo2 lon3 sak6` (was `1on3`, with the digit 1) and 鬥木佬 is `dau4 muk5 lau3` (was `lau35`).
 - **魚 with no tone (3 entries).** 鮮魚缽, 更精都食鹹魚頭 and 哎條魚走，哎條魚大 now use `ng2`, as in the 5 other words with 魚.
-
-## Please check
-
-- `flashcards-歇後語謎語.csv` line 22, 哎條魚走，哎條魚大: 條 is `tiau2` in the first half and `tiau4` in the second. It's `tiau2` everywhere else, so the second is probably a typo.
+- **條 in 哎條魚走，哎條魚大.** The second 條 is now `tiau2` (was `tiau4`), as everywhere else.
 
 ## Before editing a pronunciation
 

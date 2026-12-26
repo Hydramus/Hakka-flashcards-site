@@ -67,12 +67,9 @@ python3 scripts/generate_audio.py [--dry-run] [--retry-unreadable]   # needs ffm
    - Secrets go in with `npx wrangler secret put GITHUB_TOKEN` and `npx wrangler secret put TURNSTILE_SECRET_KEY`.
    - Update `docs/report-button-setup.md` from Pages screens to Workers, and keep `tests/unit/report-function.spec.ts` passing.
    - The button is shown by setting `TURNSTILE_SITE_KEY`. That waits on decision 3.
-2. **The spelling to check in `docs/word-list-issues.md`.** A Hakka speaker must confirm it. Don't apply it unconfirmed.
-
 ## Decisions for the repo owner (not the agent)
 
 1. **Merge** `perf-optimisation` into `main`?
 2. **Hosting:** move from GitHub Pages to Cloudflare Workers? GitHub Pages ignores `_headers`, so audio is only cached for 10 minutes there and the CSP isn't applied; it also can't run the report endpoint.
    - If yes: decide whose Cloudflare account hosts it, and whether to connect the repo for automatic builds. Cloudflare's GitHub connection only lists repos owned by the signed-in GitHub account, so the owner installs it, or deploys from CI with an API token.
 3. **Report button:** create the fine-grained token (Issues: read and write, this repo only) and the `word report` label. See `docs/report-button-setup.md`.
-4. **Word fixes:** confirm the spellings in `docs/word-list-issues.md`.
