@@ -1,13 +1,14 @@
 // Study modes: flashcards, multiple choice, typing.
 import { $, $c } from './dom';
-import { backHTML, frontHTML, noRecordingHTML, type CardPrompt } from './render';
+import { backHTML, frontHTML, noRecordingHTML, writingHTML, type CardPrompt } from './render';
 import { hasClip, playTTS, prefetchTTS } from './audio';
 import { DAY, sample, schedule, shuffle, updateCardStats } from './srs';
 import { cardKeyOf, persistSoon, progressFieldsOf } from './storage';
-import { correctLastAnswer, recordAnswer } from './activity';
+import { correctLastAnswer, recordAnswer, unrecordAnswer } from './activity';
 import { markAnswer, type AnswerMode } from './answers';
 import {
-  activeSetSchema, advanceQueue, app, bumpStreak, currentFlashCard, currentSetCards, prefetchUpcoming, renderWordsStatus, skipCurrent,
+  activeSetSchema, advanceQueue, app, bumpStreak, currentFlashCard, currentSetCards, prefetchUpcoming, renderWordsStatus,
+  requeueFirst, skipCurrent,
 } from './state';
 import type { Card, Rating } from './types';
 
@@ -47,13 +48,41 @@ const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
 const RIGHT = ['Correct!', 'Nice!', 'You got it!', 'Well remembered!'];
 const WRONG = ['Not quite', 'Not this time'];
 const resultTag = (ok: boolean, text = pick(ok ? RIGHT : WRONG)) =>
-  `<div class="result ${ok ? 'correct' : 'incorrect'}" role="status">${text}</div>`;
+  `<div class="result ${ok ? 'correct' : 'incorrect'}">${text}</div>`;
 
 /** Update a card's counts and the daily activity log for one answer. */
-function answer(card: Card, ok: boolean): void {
+function answer(card: Card, ok: boolean): { isNew: boolean; day: string } {
+  app.lastRating = null;
   const isNew = card.firstSeenAt == null;
   updateCardStats(card, ok);
-  recordAnswer(ok, isNew);
+  return { isNew, day: recordAnswer(ok, isNew) };
+}
+
+// ===== Keyboard and screen readers =====
+/** Read out by screen readers; nobody sees it. */
+const announce = (text: string) => { $c('announce').textContent = text; };
+const meaningOf = (card: Card) => card.english || card.mandarin || card.chinese_def;
+
+/** The button just used is gone: keep the reader's place on the card instead of losing it. */
+function focusFace(face: HTMLElement): void {
+  const active = document.activeElement;
+  if (!active || active === document.body || face.closest('.tabpanel')?.contains(active)) face.focus({ preventScroll: true });
+}
+
+/** Should this key press be left alone? (Typing in a field, a browser shortcut, an open dialog.) */
+function notAShortcut(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return true;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement | null)?.tagName || '')) return true;
+  return !!document.querySelector('.modal[aria-hidden="false"]');
+}
+/** Space or Enter: a button reached by keyboard (Help, a tab, an "i") does its own thing.
+ * One merely clicked with the mouse doesn't block the shortcut. */
+function buttonTakesKey(e: KeyboardEvent): boolean {
+  const control = (e.target as HTMLElement | null)?.closest<HTMLElement>('button, a, [role="tab"], [role="switch"]');
+  if (control && focusVia.get(control) === 'key') return true;
+  // Space "clicks" a focused button on key-up; drop focus so it doesn't (e.g. re-click a tab).
+  control?.blur();
+  return false;
 }
 
 // ===== How the card asks: Read / Both / Listen =====
@@ -138,14 +167,47 @@ export function showEmptyFlashState(empty: boolean): void {
   }
 }
 
-/** Wire the reveal's ▶ button and play once. */
-function revealAudio(card: Card): void {
-  const pb = $('play-tts');
+const AUTOPLAY_KEY = 'answer_sound_v1';
+let answerSound = localStorage.getItem(AUTOPLAY_KEY) !== 'off';
+function initAnswerSound(): void {
+  const btn = $c('sound-toggle');
+  btn.setAttribute('aria-checked', String(answerSound));
+  btn.onclick = () => {
+    answerSound = !answerSound;
+    btn.setAttribute('aria-checked', String(answerSound));
+    try { localStorage.setItem(AUTOPLAY_KEY, answerSound ? 'on' : 'off'); } catch { /* ignore */ }
+  };
+}
+
+/** Wire the ▶ button on an answer, and play it once unless that's turned off in Settings. */
+function revealAudio(card: Card, face: HTMLElement): void {
+  const pb = face.querySelector<HTMLElement>('#play-tts');
   if (pb) pb.onclick = () => playTTS(card.pronunciation, pb);
-  playTTS(card.pronunciation, pb);
+  if (answerSound) playTTS(card.pronunciation, pb);
+}
+
+/** "Undo Easy" on the card after the one you rated. */
+function renderUndo(): void {
+  const last = app.lastRating, btn = $c('flash-undo');
+  btn.hidden = !last;
+  if (last) btn.innerHTML = `Undo “${RATINGS.find(r => r.rating === last.rating)!.name}” <kbd>U</kbd>`;
+}
+function undoRating(): void {
+  const last = app.lastRating, card = last && app.pool.cards.get(last.key);
+  if (!last || !card) return;
+  app.lastRating = null;
+  const ok = last.rating !== 'Again';
+  Object.assign(card, last.before);
+  unrecordAnswer(last.day, ok, last.isNew);
+  if (ok) bumpStreak(-1);
+  persistSoon();
+  requeueFirst(last.key);
+  showFlash();
+  revealFlash(); // straight back to the rating buttons
 }
 
 export function showFlash(): void {
+  renderUndo();
   if (!renderWordsStatus()) return;
   const card = currentFlashCard();
   if (!card) { showEmptyFlashState(true); return; }
@@ -166,8 +228,11 @@ export function revealFlash(): void {
   const front = $c('flash-front');
   front.innerHTML = backHTML(card);
   front.classList.add('card-revealed');
-  revealAudio(card);
+  revealAudio(card, front);
   labelRatings(card);
+  $c('flash-undo').hidden = true;
+  announce(`Answer: ${meaningOf(card)}`);
+  focusFace(front);
   show('btn-show', false);
   show('rate-row', true);
   show('flash-next', true);
@@ -176,18 +241,28 @@ export function revealFlash(): void {
 function rateFlash(rating: Rating): void {
   const card = currentFlashCard();
   if (!card) return;
+  const key = cardKeyOf(card), before = progressFieldsOf(card);
+  const { isNew, day } = answer(card, rating !== 'Again');
   schedule(card, rating);
-  answer(card, rating !== 'Again');
   if (rating !== 'Again') bumpStreak();
   persistSoon();
-  advanceQueue(cardKeyOf(card));
+  advanceQueue(key);
+  app.lastRating = { key, rating, before, day, isNew };
+  showNextFlash();
+}
+
+/** Show the next word and take keyboard focus along. */
+function showNextFlash(): void {
   showFlash();
+  const card = currentFlashCard();
+  announce(!card ? 'All caught up!' : cardPrompt === 'listen' ? 'Next word' : `Next word: ${card.hakka_chars}, ${card.pronunciation}`);
+  focusFace(card ? $c('flash-front') : $c('flash-empty'));
 }
 
 function skipFlash(): void {
   if (app.index == null) return;
   skipCurrent();
-  showFlash();
+  showNextFlash();
 }
 
 // How each control got focus: by keyboard (Tab, Esc back to the opener) or by
@@ -202,21 +277,15 @@ document.addEventListener('focusin', e => { if (e.target) focusVia.set(e.target,
 function initFlash(): void {
   $c('btn-show').onclick = revealFlash;
   $c('flash-next').onclick = skipFlash;
+  $c('flash-undo').onclick = undoRating;
   for (const r of RATINGS) $c(r.id).onclick = () => rateFlash(r.rating);
 
   document.addEventListener('keydown', e => {
-    if ($c('panel-flash')?.getAttribute('aria-hidden') !== 'false' || app.index == null) return;
-    const target = e.target as HTMLElement | null;
-    const tag = target?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (document.querySelector('.modal[aria-hidden="false"]')) return; // a dialog is open
+    if ($c('panel-flash')?.getAttribute('aria-hidden') !== 'false' || notAShortcut(e)) return;
+    if ((e.key === 'u' || e.key === 'U') && isShown('flash-undo')) { e.preventDefault(); undoRating(); return; }
+    if (app.index == null) return;
     if (e.key === ' ' || e.key === 'Enter') {
-      // A button reached by keyboard (Help, Settings, a tab, an "i") does its own thing.
-      // A button merely clicked with the mouse doesn't block the shortcut.
-      const control = target?.closest<HTMLElement>('button, a, [role="tab"], [role="switch"]');
-      if (control && focusVia.get(control) === 'key') return;
-      // Space "clicks" a focused button on key-up; drop focus so it doesn't (e.g. re-click a tab).
-      control?.blur();
+      if (buttonTakesKey(e)) return;
       e.preventDefault();
       if (isShown('btn-show')) revealFlash();
       else replayFlash();
@@ -271,7 +340,7 @@ export function nextMC(): void {
       const ok = opt === correct;
       q.innerHTML = resultTag(ok) + backHTML(correct);
       q.classList.remove('card-revealed'); void q.offsetWidth; q.classList.add('card-revealed');
-      revealAudio(correct);
+      revealAudio(correct, q);
       box.hidden = true;
       fb.textContent = ok ? '' : `You picked “${b.textContent}”.`;
       schedule(correct, ok ? 'Good' : 'Again');
@@ -280,10 +349,27 @@ export function nextMC(): void {
       advanceQueue(cardKeyOf(correct));
       persistSoon();
       done.hidden = false;
+      announce(`${ok ? 'Correct' : 'Not quite'}. Answer: ${meaningOf(correct)}`);
+      btnNext.focus({ preventScroll: true });
     };
     box.appendChild(b);
   }
-  btnNext.onclick = nextMC;
+  btnNext.onclick = () => { nextMC(); focusFace(q); };
+}
+
+function initQuiz(): void {
+  document.addEventListener('keydown', e => {
+    if ($c('panel-mc').getAttribute('aria-hidden') !== 'false' || notAShortcut(e)) return;
+    if (e.key === 'p' || e.key === 'P') {
+      $c('mc-question').querySelector<HTMLElement>('.play-btn')?.click();
+    } else if (/^[1-4]$/.test(e.key) && !mcAnswered) {
+      $c('mc-options').querySelectorAll<HTMLElement>('.btn')[Number(e.key) - 1]?.click();
+    } else if ((e.key === ' ' || e.key === 'Enter') && isShown('mc-done')) {
+      if (buttonTakesKey(e)) return;
+      $c('mc-next').click();
+    } else return;
+    e.preventDefault();
+  });
 }
 
 // ===== Typing =====
@@ -297,7 +383,7 @@ const expectedFor = (card: Card): string =>
 
 const placeholderFor = (mode: TypingMode) =>
   mode === 'eng' ? 'Type the English meaning'
-    : mode === 'mandarin' ? '輸入普通話，例如：太陽' : 'With tone numbers, e.g. ngit5 teu2';
+    : mode === 'mandarin' ? '輸入普通話，例如：太陽' : 'With tone numbers: ngit5 teu2';
 
 function applyTypingMode(mode: TypingMode): void {
   typingMode = mode;
@@ -316,15 +402,20 @@ export function syncTypingModeOptions(): void {
   if (idiom && sel.value === 'mandarin') { sel.value = 'eng'; applyTypingMode('eng'); }
 }
 
+/** The question. When the answer is the pronunciation, only the writing is shown. */
+function renderTypingFront(card: Card): void {
+  $c('typing-question').innerHTML = typingMode === 'pron' ? writingHTML(card) : frontHTML(card);
+}
+
 export function nextTyping(): void {
   if (!renderWordsStatus()) return;
   const qEl = $('typing-question'), inp = $<HTMLInputElement>('typing-input');
-  const fb = $('typing-feedback'), done = $('typing-done'), nxt = $('typing-next'), wasRight = $('typing-right');
-  if (!qEl || !inp || !fb || !done || !nxt || !wasRight) return;
+  const fb = $('typing-feedback'), done = $('typing-done'), nxt = $('typing-next'), wasRight = $('typing-right'), dontKnow = $('typing-dont-know');
+  if (!qEl || !inp || !fb || !done || !nxt || !wasRight || !dontKnow) return;
   const cards = currentSetCards();
   if (!cards.length) {
     qEl.textContent = 'This set has no words yet.';
-    inp.value = ''; fb.textContent = ''; done.hidden = true;
+    inp.value = ''; fb.textContent = ''; done.hidden = true; dontKnow.hidden = true;
     return;
   }
   let { card, hasDue } = pickCard(cards);
@@ -334,32 +425,33 @@ export function nextTyping(): void {
   }
   typingCard = card;
 
-  qEl.innerHTML = frontHTML(card);
+  renderTypingFront(card);
   prefetchTTS([card.pronunciation]);
   fb.textContent = hasDue ? '' : PRACTICE_NOTE;
   done.hidden = true;
   wasRight.hidden = true;
+  dontKnow.hidden = false;
   inp.disabled = false;
   inp.value = '';
   setTimeout(() => inp.focus(), 0);
 
-  inp.onkeydown = e => {
-    if (e.isComposing || e.key !== 'Enter') return;
-    e.preventDefault();
-    const typed = inp.value.trim();
+  /** Mark what was typed; '' means "I don't know". */
+  const check = (typed: string) => {
     const mark = markAnswer(typed, expectedFor(card), typingMode);
     const ok = mark === 'right';
     const before = progressFieldsOf(card);
     typingCard = null;
     answer(card, ok);
-    qEl.innerHTML = resultTag(ok, mark === 'close' ? 'Almost!' : undefined) + backHTML(card);
+    qEl.innerHTML = resultTag(ok, !typed ? 'Here’s the answer' : mark === 'close' ? 'Almost!' : undefined) + backHTML(card);
     qEl.classList.remove('card-revealed'); void qEl.offsetWidth; qEl.classList.add('card-revealed');
-    revealAudio(card);
+    revealAudio(card, qEl);
+    announce(`${ok ? 'Correct' : mark === 'close' ? 'Almost' : 'Not quite'}. Answer: ${expectedFor(card)}`);
     fb.textContent = ok || !typed ? ''
       : mark === 'close' && typingMode === 'pron' ? `You typed “${typed}”. The letters are right; check the tone numbers: ${card.pronunciation}.`
         : `You typed “${typed}”.`;
     inp.disabled = true;
     done.hidden = false;
+    dontKnow.hidden = true;
     wasRight.hidden = ok || !typed;
     nxt.focus({ preventScroll: true });
     schedule(card, ok ? 'Good' : 'Again');
@@ -379,8 +471,17 @@ export function nextTyping(): void {
       persistSoon();
       const tag = qEl.querySelector('.result');
       if (tag) tag.outerHTML = resultTag(true, 'Marked as right');
+      announce('Marked as right');
       nxt.focus({ preventScroll: true });
     };
+  };
+  dontKnow.onclick = () => check('');
+  inp.onkeydown = e => {
+    if (e.isComposing || e.key !== 'Enter') return;
+    e.preventDefault();
+    const typed = inp.value.trim();
+    if (typed) check(typed);
+    else fb.textContent = 'Type your answer first, or choose “I don’t know”.';
   };
   nxt.onclick = () => { inp.disabled = false; nextTyping(); };
 }
@@ -391,7 +492,9 @@ function initTyping(): void {
   sel.onchange = () => {
     applyTypingMode(sel.value as TypingMode);
     // The question on screen is now marked in the new language, if it has an answer in it.
-    if (typingCard && !expectedFor(typingCard)) nextTyping();
+    if (!typingCard) return;
+    if (expectedFor(typingCard)) renderTypingFront(typingCard);
+    else nextTyping();
   };
   const saved = localStorage.getItem('typingMode') as TypingMode | null;
   if (saved) { typingMode = saved; sel.value = saved; }
@@ -400,5 +503,7 @@ function initTyping(): void {
 export function initStudy(): void {
   initPrompt();
   initFlash();
+  initQuiz();
+  initAnswerSound();
   initTyping();
 }

@@ -4,7 +4,10 @@ import { ALL_SET_ID } from './data';
 import { now, shuffle } from './srs';
 import { prefetchTTS } from './audio';
 import { setTitle } from './setinfo';
-import type { Card, CardPool, SetMeta } from './types';
+import type { Card, CardPool, Progress, Rating, SetMeta } from './types';
+
+/** The last flashcard rating, kept until the next answer so it can be undone. */
+export interface LastRating { key: string; rating: Rating; before: Progress; day: string; isNew: boolean }
 
 export const app = {
   pool: { cards: new Map(), setsIndex: new Map(), unplaced: new Map(), unplacedText: new Map() } as CardPool,
@@ -14,6 +17,7 @@ export const app = {
   loading: true,
   queue: [] as string[],
   index: null as number | null,
+  lastRating: null as LastRating | null,
 };
 
 const ACTIVE_SET_KEY = 'active_set_v1';
@@ -80,9 +84,9 @@ export function renderCounters(): void {
     chip.setAttribute('aria-label', `${session} correct this visit, ${life.toLocaleString()} all time`);
   }
 }
-export function bumpStreak(): void {
-  session += 1;
-  try { localStorage.setItem('streak_life', String(getLife() + 1)); } catch { /* ignore */ }
+export function bumpStreak(by: 1 | -1 = 1): void {
+  session = Math.max(0, session + by);
+  try { localStorage.setItem('streak_life', String(Math.max(0, getLife() + by))); } catch { /* ignore */ }
   renderCounters();
 }
 
@@ -91,6 +95,7 @@ let onEmptyChange: (empty: boolean) => void = () => {};
 export function setEmptyHandler(fn: (empty: boolean) => void): void { onEmptyChange = fn; }
 
 export function buildQueue(): void {
+  app.lastRating = null;
   const entries = currentSetEntries();
   const t = now();
   // Words you've seen that are due come first, most overdue first (this is what
@@ -127,6 +132,14 @@ export function advanceQueue(answeredKey: string): void {
   }
   if (!queue.length) { buildQueue(); return; }
   app.queue = queue;
+  app.index = 0;
+  onEmptyChange(false);
+  summarizeStats();
+}
+
+/** Put a word back at the front, e.g. after undoing its rating. */
+export function requeueFirst(key: string): void {
+  app.queue = [key, ...app.queue.filter(k => k !== key)];
   app.index = 0;
   onEmptyChange(false);
   summarizeStats();

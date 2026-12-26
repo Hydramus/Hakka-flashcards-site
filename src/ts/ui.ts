@@ -35,8 +35,10 @@ function initTheme(): void {
 
 // ===== Modals =====
 // Focus moves into the dialog on open and back to whatever opened it on close.
-// It must leave the dialog *before* aria-hidden goes on, or assistive tech is
+// The page behind is inert meanwhile, so Tab can't wander off into it.
+// Focus must leave the dialog *before* aria-hidden goes on, or assistive tech is
 // left focused on a hidden element (Chrome warns about exactly that).
+const lockPage = (on: boolean) => { document.querySelector<HTMLElement>('.page')!.inert = on; };
 const openedFrom = new WeakMap<HTMLElement, HTMLElement | null>();
 
 export function openModal(modal: HTMLElement): void {
@@ -44,15 +46,20 @@ export function openModal(modal: HTMLElement): void {
   const active = document.activeElement;
   openedFrom.set(modal, active instanceof HTMLElement && active !== document.body ? active : null);
   modal.inert = false;
+  lockPage(true);
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   modal.querySelector<HTMLElement>('.modal-content')?.focus({ preventScroll: true });
 }
 function closeModal(modal: HTMLElement): void {
+  lockPage(false);
   // Restore focus if it's inside the dialog, or was dropped on <body> (a tap on the backdrop).
   if (modal.contains(document.activeElement) || document.activeElement === document.body) {
     const back = openedFrom.get(modal);
-    if (back && back.isConnected && !back.closest('[aria-hidden="true"]')) back.focus({ preventScroll: true });
+    if (back && back.isConnected && !back.closest('[aria-hidden="true"]')) {
+      back.focus({ preventScroll: true });
+      if (document.activeElement !== back) $('set-picker-btn')?.focus({ preventScroll: true }); // the opener is gone
+    }
     else (document.activeElement as HTMLElement | null)?.blur();
   }
   modal.setAttribute('aria-hidden', 'true');
@@ -137,7 +144,7 @@ export function activePanelId(): string | undefined {
 
 export function switchSet(id: string): void {
   // Hard cut: clear in-flight UI, no rating recorded.
-  ['btn-show', 'rate-row', 'flash-next', 'mc-done', 'typing-done']
+  ['btn-show', 'rate-row', 'flash-next', 'flash-undo', 'mc-done', 'typing-done']
     .forEach(x => { const el = $(x); if (el) el.hidden = true; });
   const front = $('flash-front');
   if (front) front.textContent = '';

@@ -4,20 +4,18 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clipHash } from '../../src/ts/cliphash';
+import { clipHash, spokenText } from '../../src/ts/cliphash';
 import { parseCSV } from '../../src/ts/data';
 
 const ROOT = join(__dirname, '../..');
 
+function python<T>(expr: string): T {
+  const code = `import sys, json\nsys.path.insert(0, ${JSON.stringify(join(ROOT, 'scripts'))})\nimport generate_audio as g\nprint(json.dumps(${expr}))`;
+  return JSON.parse(execFileSync('python3', ['-I', '-c', code], { encoding: 'utf8', maxBuffer: 1 << 24 })) as T;
+}
+
 function pythonHashes(): Map<string, string> {
-  const code = [
-    'import sys, json',
-    `sys.path.insert(0, ${JSON.stringify(join(ROOT, 'scripts'))})`,
-    'import generate_audio as g',
-    'print(json.dumps({p: g.fnv1a(p) for p in g.collect_pronunciations()}))',
-  ].join('\n');
-  const out = execFileSync('python3', ['-I', '-c', code], { encoding: 'utf8', maxBuffer: 1 << 24 });
-  return new Map(Object.entries(JSON.parse(out) as Record<string, string>));
+  return new Map(Object.entries(python<Record<string, string>>('{p: g.fnv1a(p) for p in g.collect_pronunciations()}')));
 }
 
 function browserPronunciations(): Set<string> {
@@ -50,4 +48,12 @@ test('known names, including punctuation and rare characters', () => {
   expect(clipHash('ngit5 teu2')).toMatch(/^[0-9a-f]{8}$/);
   expect(clipHash('a')).not.toBe(clipHash('b'));
   expect(clipHash('𠊎')).toHaveLength(8);
+});
+
+test('punctuation is sent as a space, the same way in both, and stays in the clip name', () => {
+  expect(spokenText('a1 lung1 da3 pi4 – mau2 sang1, mau2 hi4.')).toBe('a1 lung1 da3 pi4 mau2 sang1 mau2 hi4');
+  expect(spokenText('ngit5 teu2')).toBe('ngit5 teu2');
+  const py = python<Record<string, string>>('{p: g.spoken_text(p) for p in g.collect_pronunciations()}');
+  expect(Object.entries(py).filter(([p, spoken]) => spokenText(p) !== spoken)).toEqual([]);
+  expect(clipHash('a1, b1')).not.toBe(clipHash('a1 b1'));
 });

@@ -14,7 +14,7 @@
 //   concurrency, and an explicit play jumps the prefetch queue. Local clips
 //   skip that queue.
 
-import { clipHash } from './cliphash';
+import { clipHash, spokenText } from './cliphash';
 
 const TTS_API_URL = 'https://Chaak2.pythonanywhere.com/TTS/hakka';
 const AUDIO_DIR = 'audio/';
@@ -36,7 +36,7 @@ let hasPlayedClip = false;
 const keyOf = (pron: string) => (pron || '').trim();
 
 export function ttsUrl(pron: string): string {
-  return `${TTS_API_URL}/${encodeURIComponent(keyOf(pron))}?voice=male&speed=1`;
+  return `${TTS_API_URL}/${encodeURIComponent(spokenText(pron))}?voice=male&speed=1`;
 }
 
 // ===== Pre-generated clips =====

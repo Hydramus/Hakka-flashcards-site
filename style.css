@@ -104,6 +104,8 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 svg { display: block; }
 
 :focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; border-radius: 8px; }
+/* Focused by script to keep a keyboard user's place; there's nothing to operate there. */
+.face:focus, .empty-state:focus { outline: none; }
 
 .page {
   max-width: 760px;
@@ -337,6 +339,7 @@ main { margin-top: 14px; }
   background: var(--surface);
   box-shadow: 0 -10px 10px -4px var(--surface); /* text scrolling under it fades out */
 }
+.minor-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
 .next-bar { display: flex; justify-content: center; gap: 10px; }
 .study-note { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .study-note:empty { display: none; }
@@ -436,6 +439,14 @@ kbd {
 .icon-btn:active, .score-chip:active { transform: scale(.94); }
 
 /* =========================  QUIZ  ========================= */
+/* Number keys pick an answer: say so where there's a keyboard. */
+@media (hover: hover) and (min-width: 769px) {
+  .options { counter-reset: option; }
+  .options .btn::before {
+    counter-increment: option; content: counter(option);
+    flex: none; width: 20px; color: var(--muted); font: 600 13px/1 var(--font-body);
+  }
+}
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
 .options:empty { display: none; }
 .options .btn {
@@ -467,6 +478,8 @@ input[type="text"], input[type="search"] { width: 100%; min-height: 54px; paddin
 input:focus, select:focus { outline: none; border-color: var(--indigo); box-shadow: 0 0 0 4px var(--indigo-soft); }
 .typing-box { max-width: 30rem; margin: 22px auto 0; }
 .typing-box input { text-align: center; }
+#typing-dont-know { display: flex; margin: 6px auto 0; }
+#typing-dont-know[hidden] { display: none; }
 .input-hint { margin-top: 6px; font-size: 13px; color: var(--muted); }
 
 /* =========================  DICTIONARY / PROGRESS  ========================= */
@@ -739,7 +752,7 @@ input:focus, select:focus { outline: none; border-color: var(--indigo); box-shad
   .study-card { padding: 26px 14px 18px; border-radius: 24px; }
   .face { min-height: 130px; }
   :is(#panel-flash, #panel-mc) .study-card { padding-top: 48px; }
-  .study-actions > .btn { margin-top: 6px; }
+  .study-actions > .btn, .minor-actions { margin-top: 6px; }
   .study-actions > .btn.primary { margin-top: 16px; }
   .action-bar { margin: 6px -14px 0; padding: 8px 14px max(8px, env(safe-area-inset-bottom)); }
   .rate-prompt { display: none; }

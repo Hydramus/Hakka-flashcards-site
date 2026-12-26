@@ -21,10 +21,10 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
   - in Listen, a word without a pre-made clip (`hasClip()` in `audio.ts`) shows its writing with a note instead of a silent card;
   - **P** replays the word on desktop; tests are in `tests/e2e/prompt.spec.ts`.
 - **Pre-made audio:**
-  - `audio/<fnv1a32>.mp3` for 2,644 of 2,779 pronunciations, with `audio/index.json` listing which exist.
+  - `audio/<fnv1a32>.mp3` for 2,773 of 2,779 pronunciations, with `audio/index.json` listing which exist.
   - The site plays the local clip and falls back to the live hkilang TTS server.
   - The filename is the FNV-1a hash of the trimmed pronunciation, identical in `src/ts/cliphash.ts` and `scripts/generate_audio.py`. `tests/unit/cliphash.spec.ts` checks both agree for every word.
-  - `scripts/generate_audio.py` fetches only missing clips, one at a time. It records pronunciations the server can't read in `scripts/tts-unreadable.txt`.
+  - `scripts/generate_audio.py` fetches only missing clips, one at a time. Punctuation is sent as a space (`spoken_text()` / `spokenText()`), because the server can't read it. It records pronunciations the server can't read in `scripts/tts-unreadable.txt`.
 - **Offline app:** `sw.js` (shell is network-first with a 4 s timeout; audio is cache-first in `audio-v1`), `manifest.webmanifest`, icons, and "Save all audio" in Settings (`pwa.ts`). Backup and restore include the activity log (`backup.ts`).
 - **Hosting files:** `_headers` (CSP; a year-long immutable cache for `/audio/*` except `index.json`; no-cache for `sw.js`), `404.html`, and `wrangler.jsonc` (Workers static assets from `.deploy/`).
 - **Report button** ("Report a problem with this word"):
@@ -32,7 +32,7 @@ Written 2026-12-06 by the contributor's coding agent. It's meant to be read befo
   - Hidden while `TURNSTILE_SITE_KEY` in `src/ts/reportconfig.ts` is empty, apart from localhost, where Cloudflare's test key shows it.
   - **The server code is written as a Pages Function and does not run on the Worker yet.** See open task 1.
 - **Accessibility:** focus goes back to the opener before `aria-hidden` and `inert` are set on dialogs; flashcard shortcuts yield to keyboard-focused controls and are off while a dialog is open; AA contrast; accessible names include the visible text.
-- **Notes for humans:** `docs/word-list-issues.md` (135 words without audio, with causes) and `docs/report-button-setup.md` (token and Turnstile setup, written for Pages; see open task 1).
+- **Notes for humans:** `docs/word-list-issues.md` (6 words without audio, with causes) and `docs/report-button-setup.md` (token and Turnstile setup, written for Pages; see open task 1).
 
 ## Commands
 
@@ -67,12 +67,7 @@ python3 scripts/generate_audio.py [--dry-run] [--retry-unreadable]   # needs ffm
    - Secrets go in with `npx wrangler secret put GITHUB_TOKEN` and `npx wrangler secret put TURNSTILE_SECRET_KEY`.
    - Update `docs/report-button-setup.md` from Pages screens to Workers, and keep `tests/unit/report-function.spec.ts` passing.
    - The button is shown by setting `TURNSTILE_SITE_KEY`. That waits on decision 3.
-2. **Audio for the 126 punctuated entries** (all of `flashcards-歇後語謎語.csv` plus `Hakka Vocabulary.csv` line 2292).
-   - The TTS server returns 500 for `,` `–` `.` `;`, and the same text without them works.
-   - Suggested fix: keep the clip filename hashed from the *displayed* pronunciation (so nothing is renamed), and strip punctuation only from the text sent to TTS, in both `ttsUrl()` in `src/ts/audio.ts` and `tts_url()` in `scripts/generate_audio.py`.
-   - Then run the generator with `--retry-unreadable` and commit the new clips.
-   - Optional refinement: read each half separately and join them with a short silence, to keep the pause.
-3. **The 10 CSV corrections in `docs/word-list-issues.md`** (stray `$`, 3 typos, 3 untoned `ng`). The suggestions have evidence from other entries, but a Hakka speaker must confirm them. Don't apply them unconfirmed.
+2. **The 6 CSV corrections in `docs/word-list-issues.md`** (3 typos, 3 untoned `ng`). The suggestions have evidence from other entries, but a Hakka speaker must confirm them. Don't apply them unconfirmed.
 
 ## Decisions for the repo owner (not the agent)
 

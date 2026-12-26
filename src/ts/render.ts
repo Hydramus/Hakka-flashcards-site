@@ -138,6 +138,13 @@ export function frontHTML(card: Card, prompt: CardPrompt = 'read', hint = ''): s
   return headHTML(card);
 }
 
+/** Just the characters, for typing the pronunciation. No tone colours: they'd give it away. */
+export function writingHTML(card: Card): string {
+  return `
+    <div class="hanzi${sizeClass(card.hakka_chars)}" lang="zh-Hant">${escapeHTML(card.hakka_chars)}</div>
+    <p class="listen-hint">How do you say it?</p>`;
+}
+
 /** Listen mode for a word without a recording: say so and show the writing instead. */
 export function noRecordingHTML(card: Card): string {
   return `<p class="no-recording">No recording for this word yet, so here it is written down.</p>${headHTML(card)}`;

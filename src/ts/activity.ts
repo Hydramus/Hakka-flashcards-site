@@ -39,14 +39,26 @@ function save(): void {
   try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { /* quota / private mode */ }
 }
 
-/** Record one answer. `isNew`: the first time this word was ever studied. */
-export function recordAnswer(ok: boolean, isNew: boolean): void {
+/** Record one answer. `isNew`: the first time this word was ever studied. Returns its day. */
+export function recordAnswer(ok: boolean, isNew: boolean): string {
   const k = dayKey();
   const d = log[k] || [0, 0, 0, 0];
   d[0] += 1;
   if (ok) d[1] += 1; else d[2] += 1;
   if (isNew) d[3] += 1;
   log[k] = d;
+  save();
+  return k;
+}
+
+/** Take back an answer recorded on `day`. */
+export function unrecordAnswer(day: string, ok: boolean, isNew: boolean): void {
+  const d = log[day];
+  if (!d) return;
+  d[0] -= 1;
+  d[ok ? 1 : 2] -= 1;
+  if (isNew) d[3] -= 1;
+  if (d[0] <= 0) delete log[day];
   save();
 }
 
