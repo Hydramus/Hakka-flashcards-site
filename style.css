@@ -1,5 +1,5 @@
 /* Fui Yong Hakka Flashcards
-   Motif: the Hakka cool hat (涼帽), whose fringe is the six tone colours.
+   Motif: the Hakka cool hat (涼帽), with an indigo cloth fringe.
    Palette: indigo ink (Hakka indigo cloth), straw (the hat), jade (擂茶), coral. */
 
 @font-face {
@@ -30,6 +30,7 @@
   --straw: #F2C14E;
   --straw-soft: #FDF0CF;
   --straw-ink: #6E4F07;
+  --hat-cloth: var(--indigo); --hat-fold: #2A2D78;
   --jade: #2E9E6B;
   --jade-soft: #DCF2E6;
   --jade-ink: #17603F;
@@ -37,7 +38,7 @@
   --coral-soft: #FCE3DF;
   --coral-ink: #9A2C1E;
 
-  /* Hakka tone colours (also the hat's fringe). Each is at least 4.5:1 on every light
+  /* Hakka tone colours. Each is at least 4.5:1 on every light
      surface, so tone-coloured pronunciation stays readable as small text. */
   --tone1: #CC2B20; --tone2: #2865D5; --tone3: #187847;
   --tone4: #8649D5; --tone5: #A45614; --tone6: #876400;
@@ -63,6 +64,7 @@
     --bg: #121212; --surface: #1E1E1E; --surface-2: #2B2B2B; --ink: #F2F2F2; --ink-soft: #CFCFCF;
     --muted: #A3A3A3; --line: #3A3A3A;
     --indigo: #8E92F5; --indigo-hover: #A3A6F8; --indigo-press: #7579E6; --indigo-soft: #2E2F42; --on-indigo: #121212;
+    --hat-cloth: #7A7FEE; --hat-fold: #5055C4;
     --straw-soft: #4A3C17; --straw-ink: #FFD978; --jade: #43C487; --jade-soft: #173E31; --jade-ink: #8BE8B9;
     --coral: #FF7D6B; --coral-soft: #4A2328; --coral-ink: #FFB2A6;
     --tone1: #FF6E61; --tone2: #74A6FF; --tone3: #4CD18A; --tone4: #BC8EFF; --tone5: #FFA459; --tone6: #F2CB3D;
@@ -76,6 +78,7 @@
   --bg: #121212; --surface: #1E1E1E; --surface-2: #2B2B2B; --ink: #F2F2F2; --ink-soft: #CFCFCF;
   --muted: #A3A3A3; --line: #3A3A3A;
   --indigo: #8E92F5; --indigo-hover: #A3A6F8; --indigo-press: #7579E6; --indigo-soft: #2E2F42; --on-indigo: #121212;
+  --hat-cloth: #7A7FEE; --hat-fold: #5055C4;
   --straw-soft: #4A3C17; --straw-ink: #FFD978; --jade: #43C487; --jade-soft: #173E31; --jade-ink: #8BE8B9;
   --coral: #FF7D6B; --coral-soft: #4A2328; --coral-ink: #FFB2A6;
   --tone1: #FF6E61; --tone2: #74A6FF; --tone3: #4CD18A; --tone4: #BC8EFF; --tone5: #FFA459; --tone6: #F2CB3D;
@@ -265,7 +268,7 @@ main { margin-top: 14px; }
   overflow: clip; /* clips the ribbon without stopping the buttons below from sticking */
   text-align: center;
 }
-/* The tone ribbon: the hat's fringe, along the top of every study card */
+/* The tone ribbon: the six tone colours, along the top of every study card */
 .study-card::before {
   content: '';
   position: absolute;
