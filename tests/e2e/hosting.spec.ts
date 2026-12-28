@@ -15,6 +15,14 @@ test.describe('hosting', () => {
     }
   });
 
+  // GitHub Pages ignores _headers, so index.html carries the same rules in a <meta> tag.
+  // (frame-ancestors only works as a header.)
+  test('the page carries the same security rules as _headers', async ({ request }) => {
+    const r = await request.get('/');
+    const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(await r.text())?.[1];
+    expect(meta).toBe(r.headers()['content-security-policy'].replace(/;\s*frame-ancestors[^;]*/, ''));
+  });
+
   test('the service worker and the clip list are always rechecked', async ({ request }) => {
     for (const path of ['/sw.js', '/audio/index.json']) {
       const r = await request.get(path);

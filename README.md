@@ -116,7 +116,7 @@ A global picker above the tabs chooses the active set. Flashcards, Multiple Choi
 The **Backup** tab provides JSON export/import for your local progress.
 
 1. **Export**: Click "Export Progress" to download a JSON file with your full SRS state.
-2. **Import**: Use "Choose File" and "Import Progress" to restore from a backup. Exports use the compact v3 format (only studied cards). v1 and v2 backups still import.
+2. **Import**: Use "Choose File" and "Import Progress" to restore from a backup. Exports use the compact v3 format (only studied cards). v1 and v2 backups still import. For a word with progress in both places, the most recently studied one is kept.
 
 > Manual CSV import was removed. Add new vocabulary by dropping CSV files into `Hakka Dictionary/` and rerunning the manifest script — see below.
 

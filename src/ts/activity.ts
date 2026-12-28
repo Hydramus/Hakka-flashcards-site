@@ -31,16 +31,27 @@ function load(): ActivityLog {
   } catch { return {}; }
 }
 
+let lastRaw = localStorage.getItem(KEY);
 let log: ActivityLog = load();
+
+/** Another tab may have added answers since: count on top of those, not over them. */
+function refresh(): void {
+  const raw = localStorage.getItem(KEY);
+  if (raw === null || raw === lastRaw) return;
+  lastRaw = raw;
+  log = load();
+}
 
 function save(): void {
   const cutoff = dayKey(Date.now() - KEEP_DAYS * 86400000);
   for (const k of Object.keys(log)) if (k < cutoff) delete log[k];
-  try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { /* quota / private mode */ }
+  const raw = JSON.stringify(log);
+  try { localStorage.setItem(KEY, raw); lastRaw = raw; } catch { /* quota / private mode */ }
 }
 
 /** Record one answer. `isNew`: the first time this word was ever studied. Returns its day. */
 export function recordAnswer(ok: boolean, isNew: boolean): string {
+  refresh();
   const k = dayKey();
   const d = log[k] || [0, 0, 0, 0];
   d[0] += 1;
@@ -53,6 +64,7 @@ export function recordAnswer(ok: boolean, isNew: boolean): string {
 
 /** Take back an answer recorded on `day`. */
 export function unrecordAnswer(day: string, ok: boolean, isNew: boolean): void {
+  refresh();
   const d = log[day];
   if (!d) return;
   d[0] -= 1;
@@ -64,6 +76,7 @@ export function unrecordAnswer(day: string, ok: boolean, isNew: boolean): void {
 
 /** The learner says today's last "wrong" answer was right after all. */
 export function correctLastAnswer(): void {
+  refresh();
   const d = log[dayKey()];
   if (!d || !d[2]) return;
   d[1] += 1;
@@ -71,11 +84,12 @@ export function correctLastAnswer(): void {
   save();
 }
 
-export function getActivity(): ActivityLog { return log; }
+export function getActivity(): ActivityLog { refresh(); return log; }
 
 /** Merge a log from a backup: per day, keep the larger of each count. */
 export function mergeActivity(other: unknown): void {
   if (!other || typeof other !== 'object') return;
+  refresh();
   for (const [k, v] of Object.entries(other as Record<string, unknown>)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !isDay(v)) continue;
     const mine = log[k];
@@ -86,6 +100,7 @@ export function mergeActivity(other: unknown): void {
 
 /** The last `n` days, oldest first, ending today. */
 export function lastDays(n: number): Array<{ key: string; date: Date; day: Day }> {
+  refresh();
   const out = [];
   const today = new Date();
   for (let i = n - 1; i >= 0; i--) {
@@ -98,6 +113,7 @@ export function lastDays(n: number): Array<{ key: string; date: Date; day: Day }
 
 /** Days in a row with at least one answer, ending today (or yesterday, if today has none yet). */
 export function dayStreak(): number {
+  refresh();
   const today = new Date();
   let streak = 0;
   for (let i = 0; i < KEEP_DAYS; i++) {
