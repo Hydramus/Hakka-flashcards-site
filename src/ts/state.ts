@@ -137,6 +137,16 @@ export function advanceQueue(answeredKey: string): void {
   summarizeStats();
 }
 
+/** Another tab changed these words: don't ask them again here, but leave the card on screen alone. */
+export function studiedElsewhere(keys: Set<string>): void {
+  if (app.lastRating && keys.has(app.lastRating.key)) app.lastRating = null; // undoing it would undo their answer
+  const t = now();
+  const current = app.index == null ? undefined : app.queue[app.index];
+  app.queue = app.queue.filter(k => k === current || !keys.has(k) || (app.pool.cards.get(k)?.due || 0) <= t);
+  if (current !== undefined) app.index = app.queue.indexOf(current);
+  summarizeStats();
+}
+
 /** Put a word back at the front, e.g. after undoing its rating. */
 export function requeueFirst(key: string): void {
   app.queue = [key, ...app.queue.filter(k => k !== key)];

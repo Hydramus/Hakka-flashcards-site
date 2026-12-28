@@ -107,7 +107,7 @@ const EMPTY_REVIEW: Record<ReviewFilter, string> = {
 function reviewRow(c: Card): string {
   return `<div class="word">${headHTML(c)}
       <div class="word-meta">
-        <span class="word-score"><span class="ok">${c.correctCount || 0} right</span> · <span class="bad">${c.incorrectCount || 0} wrong</span></span>
+        <span class="word-score"><span class="ok">${escapeHTML(c.correctCount || 0)} right</span> · <span class="bad">${escapeHTML(c.incorrectCount || 0)} wrong</span></span>
         <span>·</span><span>${timeUntil(c.due)}</span>
       </div></div>`;
 }

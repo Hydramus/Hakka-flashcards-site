@@ -38,3 +38,11 @@ test('records answers per day and works out streaks and merges', async () => {
   expect(a.dayStreak()).toBe(5); // today + 4 days back, now unbroken
   expect(JSON.parse(store.get('activity_v1')!)[dayKeyAgo(3)]).toEqual([1, 1, 0, 1]);
 });
+
+test('answers from another tab are added to, not replaced', async () => {
+  const a = await import('../../src/ts/activity');
+  const today = a.dayKey();
+  store.set('activity_v1', JSON.stringify({ [today]: [40, 30, 10, 5] }));
+  a.recordAnswer(true, false);
+  expect(JSON.parse(store.get('activity_v1')!)[today]).toEqual([41, 31, 10, 5]);
+});

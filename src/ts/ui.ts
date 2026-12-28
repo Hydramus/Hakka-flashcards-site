@@ -1,7 +1,7 @@
 // Chrome around the study modes: theme, modals, set picker, tabs, settings/backup.
 import { $, escapeHTML, setText } from './dom';
 import { ALL_SET_ID } from './data';
-import { parseBackup, persistNow } from './storage';
+import { mergeBackup, parseBackup, persistNow } from './storage';
 import { downloadBackup } from './backup';
 import { mergeActivity } from './activity';
 import { activeSetMeta, app, buildQueue, renderWordsStatus, setActiveSetId, summarizeStats } from './state';
@@ -215,27 +215,19 @@ function initBackup(): void {
   restoreBtn?.addEventListener('click', () => {
     const f = fileInput?.files?.[0];
     if (!f) return;
-    f.text().then(txt => {
+    f.text().then(async txt => {
+      // Until the first words are in, saved progress isn't in the pool yet, and saving would replace it.
+      while (app.loading && !app.pool.cards.size) await new Promise(r => setTimeout(r, 100));
       let parsed, raw: { activity?: unknown } | null = null;
       try { raw = JSON.parse(txt); parsed = parseBackup(raw); } catch { parsed = null; }
       if (!parsed) { alert('That file isn\'t a progress backup. Choose a .json file you downloaded from this site.'); return; }
-      for (const [key, p] of parsed.progress) {
-        const existing = app.pool.cards.get(key);
-        if (existing) { Object.assign(existing, p); continue; }
-        const t = parsed.extra.get(key);
-        if (!t || !t.hakka_chars || !t.pronunciation) { app.pool.unplaced.set(key, p); continue; }
-        app.pool.cards.set(key, {
-          id: key, hakka_chars: t.hakka_chars, pronunciation: t.pronunciation,
-          mandarin: t.mandarin || '', chinese_def: t.chinese_def || '', english: t.english || '',
-          sources: [], ...p,
-        });
-      }
+      const kept = mergeBackup(app.pool, parsed);
       if (raw?.activity) mergeActivity(raw.activity);
       persistNow();
       buildQueue();
       renderSetPicker();
       rerenderPanel(activePanelId());
-      alert('Progress restored.');
+      alert(kept ? `Progress restored. ${kept === 1 ? '1 word has' : `${kept.toLocaleString()} words have`} newer progress on this device, so nothing changed there.` : 'Progress restored.');
     });
   });
 }

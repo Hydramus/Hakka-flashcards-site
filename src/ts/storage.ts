@@ -10,6 +10,9 @@
 //
 // v2 (`srs_cards_v2`, plus OPFS copy) and v1 (`srs_decks_v1`) are read once for
 // migration and left in place untouched as a backup.
+//
+// The site can be open in several tabs, each holding all the progress in memory.
+// Before saving, a tab picks up what the others saved since it last looked (pull()).
 import type { CardPool, Progress } from './types';
 
 const KEY_V3 = 'srs_cards_v3';
@@ -48,8 +51,11 @@ export interface LoadedProgress {
   migrated: boolean;
 }
 
-const n = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null);
-const u = (v: number | null): number | undefined => (v == null ? undefined : v);
+// Saved data and backup files can hold anything, and some of these values end up in
+// the page's HTML: only real numbers and strings get in.
+const n = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
+const u = (v: unknown): number | undefined => n(v) ?? undefined;
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 export function hasProgress(p: Progress): boolean {
   return Boolean((p.reps || 0) > 0 || (p.seenCount || 0) > 0 || p.studied || p.due);
@@ -60,7 +66,7 @@ function pack(p: Progress): Packed {
     n(p.seenCount), n(p.correctCount), n(p.incorrectCount), p.studied ? 1 : 0];
 }
 
-function unpack(a: Packed): Progress {
+function unpack(a: Packed | []): Progress {
   return {
     due: u(a[0]), reps: u(a[1]), ease: u(a[2]), interval: u(a[3]),
     firstSeenAt: u(a[4]), lastSeenAt: u(a[5]), seenCount: u(a[6]),
@@ -127,9 +133,14 @@ function fromV2(state: StateV2): LoadedProgress {
   const progress = new Map<string, Progress>();
   const extra = new Map<string, V2Card>();
   for (const [key, c] of Object.entries(state.cards || {})) {
-    if (!c || !hasProgress(c)) continue;
-    progress.set(key, progressOf(c));
-    extra.set(key, c); // pruned to true orphans in buildCardPool
+    if (!c) continue;
+    const p = unpack(pack(c));
+    if (!hasProgress(p)) continue;
+    progress.set(key, p);
+    extra.set(key, { // pruned to true orphans in buildCardPool
+      hakka_chars: text(c.hakka_chars), pronunciation: text(c.pronunciation),
+      mandarin: text(c.mandarin), chinese_def: text(c.chinese_def), english: text(c.english),
+    });
   }
   return { progress, extra, migrated: true };
 }
@@ -141,15 +152,16 @@ function fromV3(state: StateV3): LoadedProgress {
     if (Array.isArray(a)) progress.set(key, unpack(a));
   }
   for (const [key, t] of Object.entries(state.extra || {})) {
-    extra.set(key, { hakka_chars: t.c, pronunciation: t.p, mandarin: t.m, chinese_def: t.d, english: t.e });
+    if (t) extra.set(key, { hakka_chars: text(t.c), pronunciation: text(t.p), mandarin: text(t.m), chinese_def: text(t.d), english: text(t.e) });
   }
   return { progress, extra, migrated: false };
 }
 
 /** Load progress: v3 if present, else migrate from v2 / v1 (OPFS or localStorage). */
 export async function loadProgress(): Promise<LoadedProgress> {
-  const v3 = readLocalJson<StateV3>(KEY_V3);
-  if (v3 && v3.version === 3 && v3.cards) return fromV3(v3);
+  const raw = localStorage.getItem(KEY_V3);
+  const v3 = parseV3(raw);
+  if (v3) { lastRaw = raw; return fromV3(v3); }
 
   // v2: the old app preferred the OPFS copy, then localStorage.
   const v2 = (await readOpfsJson<StateV2>(OPFS_V2)) || readLocalJson<StateV2>(KEY_V2);
@@ -173,6 +185,36 @@ export function parseBackup(json: unknown): LoadedProgress | null {
   if (obj.version === 3 && obj.cards) return fromV3(obj as StateV3);
   if (obj.version === 2 && obj.cards) return fromV2(obj as StateV2);
   return fromV2(v1ToV2(json));
+}
+
+const newerThan = (a: Progress, b: Progress): boolean =>
+  (a.lastSeenAt || 0) !== (b.lastSeenAt || 0) ? (a.lastSeenAt || 0) > (b.lastSeenAt || 0) : (a.seenCount || 0) > (b.seenCount || 0);
+
+/**
+ * Add a backup to the pool. For a word with progress in both, the one studied most
+ * recently wins, so an old backup can't undo newer work. Returns how many words
+ * were kept as they are because the progress here is newer.
+ */
+export function mergeBackup(pool: CardPool, backup: LoadedProgress): number {
+  let kept = 0;
+  for (const [key, p] of backup.progress) {
+    const card = pool.cards.get(key);
+    const mine = card || pool.unplaced.get(key);
+    if (mine && hasProgress(mine) && !newerThan(p, mine)) {
+      if (newerThan(mine, p)) kept++;
+      continue;
+    }
+    if (card) { Object.assign(card, p); continue; }
+    const t = backup.extra.get(key);
+    if (!t?.hakka_chars || !t.pronunciation) { pool.unplaced.set(key, p); continue; }
+    pool.unplaced.delete(key);
+    pool.cards.set(key, {
+      id: key, hakka_chars: t.hakka_chars, pronunciation: t.pronunciation,
+      mandarin: t.mandarin || '', chinese_def: t.chinese_def || '', english: t.english || '',
+      sources: [], ...p,
+    });
+  }
+  return kept;
 }
 
 // ===== Saving =====
@@ -201,20 +243,77 @@ export function snapshot(pool: CardPool): StateV3 {
 let getPool: (() => CardPool) | null = null;
 let timer: number | undefined;
 let dirty = false;
+/** The saved text this tab last read or wrote. Anything else in there came from another tab. */
+let lastRaw: string | null = null;
+let onPulled: (keys: Set<string>) => void = () => {};
+
+function parseV3(raw: string | null): StateV3 | null {
+  try {
+    const s = raw ? JSON.parse(raw) as StateV3 : null;
+    return s && s.version === 3 && s.cards ? s : null;
+  } catch { return null; }
+}
+
+const isEmpty = (pool: CardPool) => !pool.cards.size && !pool.unplaced.size;
+
+/**
+ * Take in what other tabs have saved. A word only they changed (studied, or a rating
+ * undone) gets their version; one changed on both sides keeps the latest answer.
+ * Costs one string comparison when nothing changed.
+ */
+function pull(): void {
+  if (!getPool) return;
+  const pool = getPool();
+  const raw = localStorage.getItem(KEY_V3);
+  if (raw === lastRaw || isEmpty(pool)) return; // empty: still starting up
+  const theirs = parseV3(raw);
+  if (!theirs) return; // cleared or unreadable: keep what we have
+  const before = parseV3(lastRaw)?.cards || {};
+  const same = (a?: Packed, b?: Packed) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = new Set<string>();
+  for (const key of new Set([...Object.keys(before), ...Object.keys(theirs.cards)])) {
+    const their = theirs.cards[key], old = before[key];
+    if (same(their, old)) continue;
+    const card = pool.cards.get(key);
+    const mine = card || pool.unplaced.get(key);
+    const packed = mine && hasProgress(mine) ? pack(mine) : undefined;
+    if (same(packed, their)) continue;
+    if (packed && !same(packed, old) && (!their || !newerThan(unpack(their), unpack(packed)))) continue;
+    if (card) Object.assign(card, unpack(their || []));
+    else if (their) {
+      pool.unplaced.set(key, unpack(their));
+      const t = theirs.extra?.[key];
+      if (t) pool.unplacedText.set(key, { hakka_chars: text(t.c), pronunciation: text(t.p), mandarin: text(t.m), chinese_def: text(t.d), english: text(t.e) });
+    } else pool.unplaced.delete(key);
+    changed.add(key);
+  }
+  lastRaw = raw;
+  if (changed.size) onPulled(changed);
+}
 
 function writeNow(): void {
-  if (!getPool) return;
+  if (!getPool || isEmpty(getPool())) return;
   clearTimeout(timer);
   timer = undefined;
   dirty = false;
-  try { localStorage.setItem(KEY_V3, JSON.stringify(snapshot(getPool()))); } catch { /* quota / private mode */ }
+  try {
+    pull();
+    const raw = JSON.stringify(snapshot(getPool()));
+    localStorage.setItem(KEY_V3, raw);
+    lastRaw = raw;
+  } catch { /* quota / private mode */ }
 }
 
-/** Wire up saving. Flushes pending writes when the page is hidden (iOS may kill it without warning). */
-export function initPersistence(poolGetter: () => CardPool): void {
+/**
+ * Wire up saving. Flushes pending writes when the page is hidden (iOS may kill it without warning).
+ * `pulled` gets the words whose progress another tab has just changed.
+ */
+export function initPersistence(poolGetter: () => CardPool, pulled: (keys: Set<string>) => void = () => {}): void {
   getPool = poolGetter;
+  onPulled = pulled;
   const flush = () => { if (dirty) writeNow(); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else pull(); });
+  window.addEventListener('storage', e => { if (e.key === KEY_V3) pull(); }); // another tab saved
   window.addEventListener('pagehide', flush);
 }
 
