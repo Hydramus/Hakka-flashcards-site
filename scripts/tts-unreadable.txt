@@ -1,0 +1,3 @@
+# Pronunciations the TTS server can't read (it returns an error for them).
+# Written by scripts/generate_audio.py; see docs/word-list-issues.md.
+zam3 (訓讀)

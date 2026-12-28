@@ -1,5 +1,20 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://Chaak2.pythonanywhere.com; media-src blob:; img-src 'self' blob: data:; font-src 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://Chaak2.pythonanywhere.com; media-src blob:; img-src 'self' blob: data:; font-src 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+
+# Always check for a new service worker.
+/sw.js
+  Cache-Control: no-cache
+
+# Clip names are a hash of the pronunciation, so a clip never changes under the same name.
+# (Trailing * only: Cloudflare's docs don't promise a * in the middle of a pattern.)
+/audio/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# ...except the list of clips, which changes when clips are added. Rules apply in order,
+# and "!" removes a header an earlier rule added.
+/audio/index.json
+  ! Cache-Control
+  Cache-Control: no-cache
